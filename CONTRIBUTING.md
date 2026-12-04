@@ -4,9 +4,10 @@
 
 Commit subjects start with a type prefix:
 
-- `feat` / `fix` / `perf` / `change`: package code
-- `docs` / `example`: documentation and the example app
-- `chore`: everything else (agent rules, CI, tooling)
+- `feat` / `fix` / `perf` / `change`: package code. The changelog rules
+  below depend on these.
+- Anything else: the prefix that fits the work, e.g. `docs`, `example`,
+  `ci`, `test`, `chore`.
 
 Split mixed commits so each part keeps its prefix.
 
