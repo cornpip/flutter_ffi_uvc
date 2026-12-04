@@ -64,3 +64,5 @@ comments, commit messages). Use a comma or a separate sentence.
   `dart format lib test`, and `dart format example` on the Flutter that
   `FLUTTER_VERSION` names.
 - Tests that need a device or a camera: `example/README.md`.
+- A change adds a test when an existing test layer can reach it. When
+  none can, the PR says how the change was checked.
