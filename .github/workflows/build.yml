@@ -58,8 +58,27 @@ jobs:
       # The example needs a newer SDK than the package floor, so leave it
       # out of resolution here.
       - run: flutter pub get --no-example
+      - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze lib test
       - run: flutter test
+
+  # The example needs the newer SDK it tracks, so it is checked in its own
+  # job instead of the package's analyze job.
+  example-analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - working-directory: example
+        run: flutter pub get
+      - working-directory: example
+        run: dart format --output=none --set-exit-if-changed .
+      - working-directory: example
+        run: flutter analyze
 
   android:
     runs-on: ubuntu-latest
@@ -81,6 +100,25 @@ jobs:
       - name: Build example (release)
         working-directory: example
         run: flutter build apk --release
+
+  linux-x64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # nasm turns on the x86_64 SIMD path of libjpeg-turbo, which the build
+      # skips without it.
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev nasm
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Build example (release)
+        working-directory: example
+        run: flutter build linux --release
 
   linux-arm64:
     runs-on: ubuntu-22.04-arm

@@ -97,16 +97,16 @@ void main() {
     test('UvcCameraControl.fromJson keeps ID and UI metadata stable', () {
       final UvcCameraControl control =
           UvcCameraControl.fromJson(<String, dynamic>{
-        'id': UvcControlId.focusAuto.nativeValue,
-        'name': 'focus_auto',
-        'label': 'Auto Focus',
-        'uiType': 'bool',
-        'min': 0,
-        'max': 1,
-        'def': 1,
-        'cur': 0,
-        'res': 1,
-      });
+            'id': UvcControlId.focusAuto.nativeValue,
+            'name': 'focus_auto',
+            'label': 'Auto Focus',
+            'uiType': 'bool',
+            'min': 0,
+            'max': 1,
+            'def': 1,
+            'cur': 0,
+            'res': 1,
+          });
 
       expect(control.id, UvcControlId.focusAuto);
       expect(control.name, 'focus_auto');
@@ -127,11 +127,11 @@ void main() {
     test('UvcBmControlInfo.fromJson preserves control descriptors', () {
       final UvcBmControlInfo control =
           UvcBmControlInfo.fromJson(<String, dynamic>{
-        'id': UvcControlId.zoomAbs.nativeValue,
-        'name': 'zoom_abs',
-        'label': 'Zoom',
-        'uiType': 'enum',
-      });
+            'id': UvcControlId.zoomAbs.nativeValue,
+            'name': 'zoom_abs',
+            'label': 'Zoom',
+            'uiType': 'enum',
+          });
 
       expect(control.id, UvcControlId.zoomAbs);
       expect(control.name, 'zoom_abs');
@@ -142,54 +142,47 @@ void main() {
     test('compound control factories parse structured payloads', () {
       final UvcWhiteBalanceComponent whiteBalance =
           UvcWhiteBalanceComponent.fromJson(<String, dynamic>{
-        'blue': 4100,
-        'red': 3900,
-      });
-      final UvcFocusRelativeControl focus =
-          UvcFocusRelativeControl.fromJson(<String, dynamic>{
-        'focusRel': -1,
-        'speed': 3,
-      });
-      final UvcZoomRelativeControl zoom =
-          UvcZoomRelativeControl.fromJson(<String, dynamic>{
-        'zoomRel': 1,
-        'digitalZoom': 0,
-        'speed': 2,
-      });
+            'blue': 4100,
+            'red': 3900,
+          });
+      final UvcFocusRelativeControl focus = UvcFocusRelativeControl.fromJson(
+        <String, dynamic>{'focusRel': -1, 'speed': 3},
+      );
+      final UvcZoomRelativeControl zoom = UvcZoomRelativeControl.fromJson(
+        <String, dynamic>{'zoomRel': 1, 'digitalZoom': 0, 'speed': 2},
+      );
       final UvcPanTiltAbsoluteControl panTiltAbs =
           UvcPanTiltAbsoluteControl.fromJson(<String, dynamic>{
-        'pan': 120,
-        'tilt': -45,
-      });
+            'pan': 120,
+            'tilt': -45,
+          });
       final UvcPanTiltRelativeControl panTiltRel =
           UvcPanTiltRelativeControl.fromJson(<String, dynamic>{
-        'panRel': 1,
-        'panSpeed': 4,
-        'tiltRel': -1,
-        'tiltSpeed': 5,
-      });
-      final UvcRollRelativeControl roll =
-          UvcRollRelativeControl.fromJson(<String, dynamic>{
-        'rollRel': 1,
-        'speed': 6,
-      });
+            'panRel': 1,
+            'panSpeed': 4,
+            'tiltRel': -1,
+            'tiltSpeed': 5,
+          });
+      final UvcRollRelativeControl roll = UvcRollRelativeControl.fromJson(
+        <String, dynamic>{'rollRel': 1, 'speed': 6},
+      );
       final UvcDigitalWindowControl digitalWindow =
           UvcDigitalWindowControl.fromJson(<String, dynamic>{
-        'windowTop': 1,
-        'windowLeft': 2,
-        'windowBottom': 3,
-        'windowRight': 4,
-        'numSteps': 5,
-        'numStepsUnits': 6,
-      });
+            'windowTop': 1,
+            'windowLeft': 2,
+            'windowBottom': 3,
+            'windowRight': 4,
+            'numSteps': 5,
+            'numStepsUnits': 6,
+          });
       final UvcRegionOfInterestControl regionOfInterest =
           UvcRegionOfInterestControl.fromJson(<String, dynamic>{
-        'roiTop': 10,
-        'roiLeft': 20,
-        'roiBottom': 30,
-        'roiRight': 40,
-        'autoControls': 50,
-      });
+            'roiTop': 10,
+            'roiLeft': 20,
+            'roiBottom': 30,
+            'roiRight': 40,
+            'autoControls': 50,
+          });
 
       expect(whiteBalance.blue, 4100);
       expect(whiteBalance.red, 3900);

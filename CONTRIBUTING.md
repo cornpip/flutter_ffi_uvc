@@ -60,4 +60,7 @@ comments, commit messages). Use a comma or a separate sentence.
   newer Flutter than the package floor (see `FLUTTER_VERSION` and
   `FLUTTER_MIN_VERSION` in `.github/workflows/build.yml`); on an older SDK,
   run `flutter pub get --no-example` first.
+- Formatting: CI fails on unformatted code. Before pushing, run
+  `dart format lib test`, and `dart format example` on the Flutter that
+  `FLUTTER_VERSION` names.
 - Tests that need a device or a camera: `example/README.md`.

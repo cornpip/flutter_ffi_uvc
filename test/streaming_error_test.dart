@@ -88,12 +88,19 @@ class _FakeCamera implements UvcCamera {
   @override
   UvcPreviewFrame? copyLatestFrame() => null;
   @override
-  UvcPreviewFrame? copyLatestFrameTransformed(UvcPreviewTransform transform) => null;
+  UvcPreviewFrame? copyLatestFrameTransformed(UvcPreviewTransform transform) =>
+      null;
   @override
-  UvcStillPicture? takePicture({int quality = 90, UvcPreviewTransform? transform}) => null;
+  UvcStillPicture? takePicture({
+    int quality = 90,
+    UvcPreviewTransform? transform,
+  }) => null;
   @override
-  void startVideoRecording(String path,
-      {int bitrateBps = 0, UvcPreviewTransform? transform}) {}
+  void startVideoRecording(
+    String path, {
+    int bitrateBps = 0,
+    UvcPreviewTransform? transform,
+  }) {}
   @override
   void stopVideoRecording() {}
   @override
@@ -107,8 +114,11 @@ class _FakeCamera implements UvcCamera {
   @override
   Future<void> disposePreviewTexture(int textureId) async {}
   @override
-  Future<void> attachPreviewTexture(int textureId,
-      {int? width, int? height}) async {}
+  Future<void> attachPreviewTexture(
+    int textureId, {
+    int? width,
+    int? height,
+  }) async {}
   @override
   List<UvcCameraControl> supportedControls() => const [];
   @override
@@ -190,8 +200,9 @@ void main() {
 
     test('delivers single injected error to subscriber', () async {
       final List<UvcStreamError> received = <UvcStreamError>[];
-      final StreamSubscription<UvcStreamError> sub =
-          camera.streamErrors.listen(received.add);
+      final StreamSubscription<UvcStreamError> sub = camera.streamErrors.listen(
+        received.add,
+      );
 
       camera.injectError('uvc_any2rgb failed');
 
@@ -204,8 +215,9 @@ void main() {
 
     test('delivers multiple errors in order', () async {
       final List<String> messages = <String>[];
-      final StreamSubscription<UvcStreamError> sub =
-          camera.streamErrors.listen((UvcStreamError e) => messages.add(e.message));
+      final StreamSubscription<UvcStreamError> sub = camera.streamErrors.listen(
+        (UvcStreamError e) => messages.add(e.message),
+      );
 
       camera.injectError('error 1');
       camera.injectError('error 2');
@@ -221,10 +233,10 @@ void main() {
       final List<UvcStreamError> received1 = <UvcStreamError>[];
       final List<UvcStreamError> received2 = <UvcStreamError>[];
 
-      final StreamSubscription<UvcStreamError> sub1 =
-          camera.streamErrors.listen(received1.add);
-      final StreamSubscription<UvcStreamError> sub2 =
-          camera.streamErrors.listen(received2.add);
+      final StreamSubscription<UvcStreamError> sub1 = camera.streamErrors
+          .listen(received1.add);
+      final StreamSubscription<UvcStreamError> sub2 = camera.streamErrors
+          .listen(received2.add);
 
       camera.injectError('broadcast error');
 
@@ -243,8 +255,9 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       final List<UvcStreamError> received = <UvcStreamError>[];
-      final StreamSubscription<UvcStreamError> sub =
-          camera.streamErrors.listen(received.add);
+      final StreamSubscription<UvcStreamError> sub = camera.streamErrors.listen(
+        received.add,
+      );
 
       await Future<void>.delayed(Duration.zero);
       await sub.cancel();
@@ -254,8 +267,9 @@ void main() {
 
     test('cancelled subscription no longer receives errors', () async {
       final List<UvcStreamError> received = <UvcStreamError>[];
-      final StreamSubscription<UvcStreamError> sub =
-          camera.streamErrors.listen(received.add);
+      final StreamSubscription<UvcStreamError> sub = camera.streamErrors.listen(
+        received.add,
+      );
 
       camera.injectError('before cancel');
       await Future<void>.delayed(Duration.zero);
