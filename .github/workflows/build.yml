@@ -19,6 +19,7 @@ on:
       - "darwin/**"
       - "example/**"
       - "pubspec.yaml"
+      - "analysis_options.yaml"
       - ".github/workflows/build.yml"
   push:
     branches: [main]
@@ -32,6 +33,7 @@ on:
       - "darwin/**"
       - "example/**"
       - "pubspec.yaml"
+      - "analysis_options.yaml"
       - ".github/workflows/build.yml"
 
 concurrency:
@@ -73,8 +75,10 @@ jobs:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
+      # Fails when example/pubspec.lock no longer matches pubspec.yaml,
+      # instead of quietly resolving new versions here.
       - working-directory: example
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
       - working-directory: example
         run: dart format --output=none --set-exit-if-changed .
       - working-directory: example
@@ -119,6 +123,19 @@ jobs:
       - name: Build example (release)
         working-directory: example
         run: flutter build linux --release
+      # libjpeg-turbo turns SIMD off and keeps building when it cannot use
+      # nasm. The generated jconfig.h records what it actually built.
+      - name: Check that libjpeg-turbo built with SIMD
+        run: |
+          f=$(find example/build/linux/x64/release -path '*libjpeg_turbo_build/jconfig.h' | head -1)
+          if [ -z "$f" ]; then
+            echo "jconfig.h of libjpeg-turbo not found"
+            exit 1
+          fi
+          if ! grep -q '^#define WITH_SIMD 1' "$f"; then
+            echo "libjpeg-turbo was built without SIMD ($f)"
+            exit 1
+          fi
 
   linux-arm64:
     runs-on: ubuntu-22.04-arm
