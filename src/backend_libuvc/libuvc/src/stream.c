@@ -1094,6 +1094,12 @@ uvc_error_t uvc_stream_open_ctrl(uvc_device_handle_t *devh, uvc_stream_handle_t 
 
   strmh->meta_outbuf = malloc( LIBUVC_XFER_META_BUF_SIZE );
   strmh->meta_holdbuf = malloc( LIBUVC_XFER_META_BUF_SIZE );
+
+  if (!strmh->outbuf || !strmh->holdbuf ||
+      !strmh->meta_outbuf || !strmh->meta_holdbuf) {
+    ret = UVC_ERROR_NO_MEM;
+    goto fail_buffers;
+  }
    
   pthread_mutex_init(&strmh->cb_mutex, NULL);
   pthread_cond_init(&strmh->cb_cond, NULL);
@@ -1105,6 +1111,12 @@ uvc_error_t uvc_stream_open_ctrl(uvc_device_handle_t *devh, uvc_stream_handle_t 
   UVC_EXIT(0);
   return UVC_SUCCESS;
 
+fail_buffers:
+  free(strmh->outbuf);
+  free(strmh->holdbuf);
+  free(strmh->meta_outbuf);
+  free(strmh->meta_holdbuf);
+  uvc_release_if(strmh->devh, strmh->stream_if->bInterfaceNumber);
 fail:
   if(strmh)
     free(strmh);
@@ -1141,6 +1153,34 @@ static int _uvc_iso_transfer_count(
     }
   }
   return LIBUVC_NUM_TRANSFER_BUFS;
+}
+
+/** @internal
+ * Allocates a transfer and its buffer into slot transfer_id of the stream.
+ * Returns NULL, with nothing left allocated, when either allocation fails.
+ */
+static struct libusb_transfer *_uvc_alloc_stream_transfer(
+    uvc_stream_handle_t *strmh,
+    int transfer_id,
+    int iso_packets,
+    size_t buffer_size) {
+  struct libusb_transfer *transfer = libusb_alloc_transfer(iso_packets);
+  uint8_t *buffer = malloc(buffer_size);
+
+  if (!transfer || !buffer) {
+    UVC_LOGE(
+        "UVC_STREAM",
+        "transfer allocation failed transfer_id=%d buffer_size=%zu",
+        transfer_id,
+        buffer_size);
+    libusb_free_transfer(transfer);
+    free(buffer);
+    return NULL;
+  }
+
+  strmh->transfers[transfer_id] = transfer;
+  strmh->transfer_bufs[transfer_id] = buffer;
+  return transfer;
 }
 
 /** Begin streaming video from the stream into the callback function.
@@ -1405,9 +1445,10 @@ uvc_error_t uvc_stream_start(
 
   /* Set up the transfers */
   for (transfer_id = 0; transfer_id < transfer_count; ++transfer_id) {
-      transfer = libusb_alloc_transfer(packets_per_transfer);
-      strmh->transfers[transfer_id] = transfer;      
-      strmh->transfer_bufs[transfer_id] = malloc(total_transfer_size);
+      transfer = _uvc_alloc_stream_transfer(
+          strmh, transfer_id, packets_per_transfer, total_transfer_size);
+      if (!transfer)
+        break;
 
       libusb_fill_iso_transfer(
         transfer, strmh->devh->usb_devh, format_desc->parent->bEndpointAddress,
@@ -1416,6 +1457,7 @@ uvc_error_t uvc_stream_start(
 
       libusb_set_iso_packet_lengths(transfer, endpoint_bytes_per_packet);
     }
+    transfer_count = transfer_id;
   } else {
     UVC_LOGI(
         "UVC_STREAM",
@@ -1425,21 +1467,28 @@ uvc_error_t uvc_stream_start(
         LIBUVC_NUM_TRANSFER_BUFS);
     for (transfer_id = 0; transfer_id < LIBUVC_NUM_TRANSFER_BUFS;
         ++transfer_id) {
-      transfer = libusb_alloc_transfer(0);
-      strmh->transfers[transfer_id] = transfer;
-      strmh->transfer_bufs[transfer_id] = malloc (
-          strmh->cur_ctrl.dwMaxPayloadTransferSize );
+      transfer = _uvc_alloc_stream_transfer(
+          strmh, transfer_id, 0, strmh->cur_ctrl.dwMaxPayloadTransferSize);
+      if (!transfer)
+        break;
       libusb_fill_bulk_transfer ( transfer, strmh->devh->usb_devh,
           format_desc->parent->bEndpointAddress,
           strmh->transfer_bufs[transfer_id],
           strmh->cur_ctrl.dwMaxPayloadTransferSize, _uvc_stream_callback,
           ( void* ) strmh, 5000 );
     }
+    transfer_count = transfer_id;
   }
 
 #if defined(__ANDROID__)
 submit_transfers:
 #endif
+  /* A failed allocation leaves only the transfers set up before it. Stream
+   * with those, the same way a partly failed submit does below. */
+  if (transfer_count == 0) {
+    ret = UVC_ERROR_NO_MEM;
+    goto fail;
+  }
   submitted_transfer_count = 0;
   for (transfer_id = 0; transfer_id < transfer_count;
       transfer_id++) {
@@ -1481,9 +1530,10 @@ submit_transfers:
       transfer_count =
           _uvc_iso_transfer_count(strmh->devh, iso_packets_per_transfer);
       for (transfer_id = 0; transfer_id < transfer_count; ++transfer_id) {
-        transfer = libusb_alloc_transfer(iso_packets_per_transfer);
-        strmh->transfers[transfer_id] = transfer;
-        strmh->transfer_bufs[transfer_id] = malloc(total_transfer_size);
+        transfer = _uvc_alloc_stream_transfer(
+            strmh, transfer_id, iso_packets_per_transfer, total_transfer_size);
+        if (!transfer)
+          break;
 
         libusb_fill_iso_transfer(
           transfer, strmh->devh->usb_devh, format_desc->parent->bEndpointAddress,
@@ -1492,6 +1542,7 @@ submit_transfers:
 
         libusb_set_iso_packet_lengths(transfer, iso_endpoint_bytes_per_packet);
       }
+      transfer_count = transfer_id;
       goto submit_transfers;
     }
 #endif

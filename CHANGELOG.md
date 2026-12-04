@@ -2,6 +2,9 @@
 
 - fix compiler warnings about unused variables and a label in the bundled
   libuvc when building for Linux
+- fix a crash on Android and Linux when the native memory for starting a
+  preview cannot be allocated; the start now fails with
+  `UvcErrorCode.noMem`
 
 ## 1.3.0
 
