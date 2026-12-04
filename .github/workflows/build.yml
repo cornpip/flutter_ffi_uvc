@@ -19,6 +19,7 @@ on:
       - "darwin/**"
       - "example/**"
       - "pubspec.yaml"
+      - "analysis_options.yaml"
       - ".github/workflows/build.yml"
   push:
     branches: [main]
@@ -32,6 +33,7 @@ on:
       - "darwin/**"
       - "example/**"
       - "pubspec.yaml"
+      - "analysis_options.yaml"
       - ".github/workflows/build.yml"
 
 concurrency:
@@ -49,7 +51,7 @@ jobs:
   analyze:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -58,14 +60,35 @@ jobs:
       # The example needs a newer SDK than the package floor, so leave it
       # out of resolution here.
       - run: flutter pub get --no-example
+      - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze lib test
       - run: flutter test
+
+  # The example needs the newer SDK it tracks, so it is checked in its own
+  # job instead of the package's analyze job.
+  example-analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      # Fails when example/pubspec.lock no longer matches pubspec.yaml,
+      # instead of quietly resolving new versions here.
+      - working-directory: example
+        run: flutter pub get --enforce-lockfile
+      - working-directory: example
+        run: dart format --output=none --set-exit-if-changed .
+      - working-directory: example
+        run: flutter analyze
 
   android:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -82,10 +105,42 @@ jobs:
         working-directory: example
         run: flutter build apk --release
 
+  linux-x64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # nasm turns on the x86_64 SIMD path of libjpeg-turbo, which the build
+      # skips without it.
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev nasm
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Build example (release)
+        working-directory: example
+        run: flutter build linux --release
+      # libjpeg-turbo turns SIMD off and keeps building when it cannot use
+      # nasm. The generated jconfig.h records what it actually built.
+      - name: Check that libjpeg-turbo built with SIMD
+        run: |
+          f=$(find example/build/linux/x64/release -path '*libjpeg_turbo_build/jconfig.h' | head -1)
+          if [ -z "$f" ]; then
+            echo "jconfig.h of libjpeg-turbo not found"
+            exit 1
+          fi
+          if ! grep -q '^#define WITH_SIMD 1' "$f"; then
+            echo "libjpeg-turbo was built without SIMD ($f)"
+            exit 1
+          fi
+
   linux-arm64:
     runs-on: ubuntu-22.04-arm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -104,7 +159,7 @@ jobs:
       # Tar before uploading: artifact zips drop the execute bits.
       - name: Pack bundle
         run: tar -C example/build/linux/arm64/release -czf linux-arm64-bundle.tar.gz bundle
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: example-linux-arm64
           path: linux-arm64-bundle.tar.gz
@@ -112,7 +167,7 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -125,7 +180,7 @@ jobs:
   macos:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -139,7 +194,7 @@ jobs:
   ios:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           channel: stable

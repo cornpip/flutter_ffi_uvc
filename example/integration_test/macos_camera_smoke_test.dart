@@ -47,16 +47,20 @@ void main() {
 
       await camera.openUsbDevice(devices.first.deviceId);
       final List<UvcCameraMode> modes = camera.supportedModes();
-      log('${modes.length} modes, '
-          '${camera.supportedControls().length} controls');
+      log(
+        '${modes.length} modes, '
+        '${camera.supportedControls().length} controls',
+      );
       expect(modes, isNotEmpty);
 
       final UvcAutoPreviewResult started = await camera.startPreviewAuto();
       for (final UvcPreviewStartResult attempt in started.attempts) {
-        log('start ${attempt.mode.label}: success=${attempt.success} '
-            'validFrames=${attempt.validFrameCount} '
-            'errors=${attempt.errorCount} '
-            '${attempt.elapsed.inMilliseconds}ms ${attempt.lastError ?? ''}');
+        log(
+          'start ${attempt.mode.label}: success=${attempt.success} '
+          'validFrames=${attempt.validFrameCount} '
+          'errors=${attempt.errorCount} '
+          '${attempt.elapsed.inMilliseconds}ms ${attempt.lastError ?? ''}',
+        );
       }
       expect(started.success, isTrue);
       expect(camera.isPreviewing, isTrue);
@@ -85,8 +89,10 @@ void main() {
       expect(frame.height, mode.height);
       expect(frame.rgbaBytes.length, frame.width * frame.height * 4);
       // Not asserted: a covered lens is a valid all-black picture.
-      log('frame ${frame.width}x${frame.height}, '
-          'uniform=${frame.rgbaBytes.every((int b) => b == 0 || b == 255)}');
+      log(
+        'frame ${frame.width}x${frame.height}, '
+        'uniform=${frame.rgbaBytes.every((int b) => b == 0 || b == 255)}',
+      );
 
       final UvcPreviewFrame? rotated = camera.copyLatestFrameTransformed(
         const UvcPreviewTransform(rotation: 90),
@@ -121,17 +127,21 @@ void main() {
       expect(String.fromCharCodes(recorded.sublist(4, 8)), 'ftyp');
 
       final UvcStreamStats stats = camera.getStreamStats();
-      log('stats: delivered=${stats.deliveredFrameCount} '
-          'fps=${stats.deliveredFps.toStringAsFixed(1)} '
-          'firstFrame=${stats.firstFrameLatencyMs}ms');
+      log(
+        'stats: delivered=${stats.deliveredFrameCount} '
+        'fps=${stats.deliveredFps.toStringAsFixed(1)} '
+        'firstFrame=${stats.firstFrameLatencyMs}ms',
+      );
       expect(stats.deliveredFrameCount, greaterThan(0));
 
       // Stop and start again on the same open device.
       await camera.stopPreview();
       expect(camera.isPreviewing, isFalse);
       final UvcPreviewStartResult restarted = await camera.startPreview(mode);
-      log('restart: success=${restarted.success} '
-          '${restarted.lastError ?? ''}');
+      log(
+        'restart: success=${restarted.success} '
+        '${restarted.lastError ?? ''}',
+      );
       expect(restarted.success, isTrue);
       await camera.stopPreview();
 

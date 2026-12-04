@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_ffi_uvc/flutter_ffi_uvc.dart';
 
 import '../app_theme.dart';
@@ -19,10 +19,7 @@ class StreamStatsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final List<_StatsChipItem> chipItems = <_StatsChipItem>[
-      _StatsChipItem(
-        label: 'Warmup drop',
-        value: '${stats.warmupDropCount}',
-      ),
+      _StatsChipItem(label: 'Warmup drop', value: '${stats.warmupDropCount}'),
       _StatsChipItem(
         label: 'Callback drop',
         value: '${stats.callbackLockDropCount}',
@@ -52,7 +49,7 @@ class StreamStatsCard extends StatelessWidget {
         label: 'Elapsed',
         value: '${stats.elapsed.inMilliseconds} ms',
       ),
-    ].where((_StatsChipItem item) => item.visible).toList();
+    ];
 
     Widget metric(String label, String value) {
       return Expanded(
@@ -175,23 +172,16 @@ class _StatsChip extends StatelessWidget {
       ),
       child: Text(
         '$label: $value',
-        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-          color: Colors.black87,
-          fontWeight: FontWeight.w600,
-        ),
+        style: Theme.of(context).textTheme.labelLarge
+            ?.copyWith(color: Colors.black87, fontWeight: FontWeight.w600),
       ),
     );
   }
 }
 
 class _StatsChipItem {
-  const _StatsChipItem({
-    required this.label,
-    required this.value,
-    this.visible = true,
-  });
+  const _StatsChipItem({required this.label, required this.value});
 
   final String label;
   final String value;
-  final bool visible;
 }

@@ -4,9 +4,10 @@
 
 Commit subjects start with a type prefix:
 
-- `feat` / `fix` / `perf` / `change`: package code
-- `docs` / `example`: documentation and the example app
-- `chore`: everything else (agent rules, CI, tooling)
+- `feat` / `fix` / `perf` / `change`: package code. The changelog rules
+  below depend on these.
+- Anything else: the prefix that fits the work, e.g. `docs`, `example`,
+  `ci`, `test`, `chore`.
 
 Split mixed commits so each part keeps its prefix.
 
@@ -59,4 +60,7 @@ comments, commit messages). Use a comma or a separate sentence.
   newer Flutter than the package floor (see `FLUTTER_VERSION` and
   `FLUTTER_MIN_VERSION` in `.github/workflows/build.yml`); on an older SDK,
   run `flutter pub get --no-example` first.
+- Formatting: CI fails on unformatted code. Before pushing, run
+  `dart format lib test`, and `dart format example` on the Flutter that
+  `FLUTTER_VERSION` names.
 - Tests that need a device or a camera: `example/README.md`.
