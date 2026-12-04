@@ -35,7 +35,7 @@ libuvc
 libuvc, Copyright (C) 2010-2015 Ken Tossell. Upstream:
 https://github.com/libuvc/libuvc
 Vendored in source form from upstream revision
-047920bcdfb1dac42424c90de5cc77dfc9fba04d and modified locally to fit
+4e9fc773914377ec0bcf2f31621f56da5a0fa09f and modified locally to fit
 flutter_ffi_uvc.
 
 Software License Agreement (BSD License)

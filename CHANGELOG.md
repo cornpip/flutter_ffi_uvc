@@ -1,3 +1,8 @@
+## 1.3.1-wip
+
+- fix compiler warnings about unused variables and a label in the bundled
+  libuvc when building for Linux
+
 ## 1.3.0
 
 - add `setMaxQueuedIsoPackets()` and `maxQueuedIsoPackets` to limit how many
