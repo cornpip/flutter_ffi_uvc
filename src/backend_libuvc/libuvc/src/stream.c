@@ -1172,9 +1172,12 @@ uvc_error_t uvc_stream_start(
   /* Transfers this stream queues; the rest of the array stays empty. */
   int transfer_count = LIBUVC_NUM_TRANSFER_BUFS;
   int submitted_transfer_count = 0;
+#if defined(__ANDROID__)
+  /* State of the Android-only retry with smaller iso transfers below. */
   int iso_retry_attempted = 0;
   size_t iso_packets_per_transfer = 0;
   size_t iso_endpoint_bytes_per_packet = 0;
+#endif
 
   ctrl = &strmh->cur_ctrl;
 
@@ -1361,8 +1364,10 @@ uvc_error_t uvc_stream_start(
               ctrl->dwMaxVideoFrameSize);
           continue;
         }
+#if defined(__ANDROID__)
         iso_packets_per_transfer = packets_per_transfer;
         iso_endpoint_bytes_per_packet = endpoint_bytes_per_packet;
+#endif
         break;
       }
     }
@@ -1432,7 +1437,9 @@ uvc_error_t uvc_stream_start(
     }
   }
 
+#if defined(__ANDROID__)
 submit_transfers:
+#endif
   submitted_transfer_count = 0;
   for (transfer_id = 0; transfer_id < transfer_count;
       transfer_id++) {
