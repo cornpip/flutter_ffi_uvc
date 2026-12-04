@@ -32,10 +32,24 @@ typedef _StartPreviewC = Int32 Function(_Session, Int32, Int32, Int32, Int32);
 typedef _StartPreview = int Function(_Session, int, int, int, int);
 typedef _SequenceC = Int64 Function(_Session);
 typedef _Sequence = int Function(_Session);
-typedef _StartRecordingC =
-    Int32 Function(_Session, Pointer<Utf8>, Int32, Int32, Int32, Int32, Int32);
-typedef _StartRecording =
-    int Function(_Session, Pointer<Utf8>, int, int, int, int, int);
+typedef _StartRecordingC = Int32 Function(
+  _Session,
+  Pointer<Utf8>,
+  Int32,
+  Int32,
+  Int32,
+  Int32,
+  Int32,
+);
+typedef _StartRecording = int Function(
+  _Session,
+  Pointer<Utf8>,
+  int,
+  int,
+  int,
+  int,
+  int,
+);
 typedef _IntVoidC = Int32 Function(_Session);
 typedef _IntVoid = int Function(_Session);
 typedef _VoidVoidC = Void Function(_Session);
@@ -51,8 +65,9 @@ Future<void> main(List<String> args) async {
   // Pre-load the engine DLL so the plugin DLL's dependency resolves without
   // relying on the process search path.
   DynamicLibrary.open('$debugDir\\flutter_windows.dll');
-  final DynamicLibrary lib =
-      DynamicLibrary.open('$debugDir\\flutter_ffi_uvc_plugin.dll');
+  final DynamicLibrary lib = DynamicLibrary.open(
+    '$debugDir\\flutter_ffi_uvc_plugin.dll',
+  );
 
   final _SessionCreate sessionCreate = lib
       .lookupFunction<_SessionCreateC, _SessionCreate>('uvc_session_create');
@@ -128,14 +143,16 @@ Future<void> main(List<String> args) async {
             (wantWidth == null || m['width'] == wantWidth) &&
             (wantHeight == null || m['height'] == wantHeight),
       );
-  Map<String, dynamic> pick = candidates
-      .where((m) => m['formatName'] == 'MJPEG')
-      .fold<Map<String, dynamic>?>(null, (best, m) {
-        if (best == null) return m;
-        final int bestArea = (best['width'] as int) * (best['height'] as int);
-        final int area = (m['width'] as int) * (m['height'] as int);
-        return area < bestArea ? m : best;
-      }) ??
+  Map<String, dynamic> pick =
+      candidates
+          .where((m) => m['formatName'] == 'MJPEG')
+          .fold<Map<String, dynamic>?>(null, (best, m) {
+            if (best == null) return m;
+            final int bestArea =
+                (best['width'] as int) * (best['height'] as int);
+            final int area = (m['width'] as int) * (m['height'] as int);
+            return area < bestArea ? m : best;
+          }) ??
       candidates.first;
   print('using mode: $pick');
 
@@ -161,8 +178,7 @@ Future<void> main(List<String> args) async {
   }
   print('frames flowing (sequence=${latestSequence(s)})');
 
-  final String outPath =
-      '${Directory.systemTemp.path}\\uvc_record_smoke.mp4';
+  final String outPath = '${Directory.systemTemp.path}\\uvc_record_smoke.mp4';
   final File outFile = File(outPath);
   if (outFile.existsSync()) outFile.deleteSync();
 

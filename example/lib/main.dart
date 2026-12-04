@@ -1701,9 +1701,10 @@ class _UvcPreviewPageState extends State<UvcPreviewPage>
                                 shrinkWrap: true,
                                 physics: const NeverScrollableScrollPhysics(),
                                 itemCount: _devices.length,
-                                separatorBuilder:
-                                    (BuildContext context, int index) =>
-                                        const Divider(height: 1),
+                                separatorBuilder: (
+                                  BuildContext context,
+                                  int index,
+                                ) => const Divider(height: 1),
                                 itemBuilder: (BuildContext context, int index) {
                                   final UvcUsbDevice device = _devices[index];
                                   final bool selected =
@@ -1738,18 +1739,18 @@ class _UvcPreviewPageState extends State<UvcPreviewPage>
                                       children: <Widget>[
                                         Text(
                                           device.displayName,
-                                          style: Theme.of(
-                                            context,
-                                          ).textTheme.titleMedium,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleMedium,
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
                                           openElsewhere
                                               ? '${device.details}\nOpen in another camera slot'
                                               : device.details,
-                                          style: Theme.of(
-                                            context,
-                                          ).textTheme.bodyMedium,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium,
                                         ),
                                         const SizedBox(height: 12),
                                         _openingDevice && selected

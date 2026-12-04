@@ -27,16 +27,18 @@ typedef _DartTriggerTestError = void Function(
 class _UvcTestBindings {
   _UvcTestBindings() {
     _lib = openNativeTestLibrary();
-    _trigger = _lib.lookupFunction<_NativeTriggerTestError, _DartTriggerTestError>(
-      'uvc_trigger_test_error',
-    );
+    _trigger = _lib
+        .lookupFunction<_NativeTriggerTestError, _DartTriggerTestError>(
+          'uvc_trigger_test_error',
+        );
   }
 
   late final ffi.DynamicLibrary _lib;
   late final _DartTriggerTestError _trigger;
   // The shared instance's native session, whose error stream the tests observe.
-  final ffi.Pointer<ffi.Void> _session =
-      ffi.Pointer<ffi.Void>.fromAddress(nativeSessionHandleOf(uvcCamera));
+  final ffi.Pointer<ffi.Void> _session = ffi.Pointer<ffi.Void>.fromAddress(
+    nativeSessionHandleOf(uvcCamera),
+  );
 
   void triggerError(String message) {
     final ffi.Pointer<Utf8> ptr = message.toNativeUtf8();
@@ -70,8 +72,8 @@ void main() {
   group('Native streaming error (uvc_trigger_test_error)', () {
     test('single triggered error arrives on streamErrors', () async {
       final List<UvcStreamError> received = <UvcStreamError>[];
-      final StreamSubscription<UvcStreamError> sub =
-          uvcCamera.streamErrors.listen(received.add);
+      final StreamSubscription<UvcStreamError> sub = uvcCamera.streamErrors
+          .listen(received.add);
 
       testBindings.triggerError('native error A');
 
@@ -84,8 +86,8 @@ void main() {
 
     test('multiple triggered errors arrive in order', () async {
       final List<String> messages = <String>[];
-      final StreamSubscription<UvcStreamError> sub =
-          uvcCamera.streamErrors.listen((UvcStreamError e) => messages.add(e.message));
+      final StreamSubscription<UvcStreamError> sub = uvcCamera.streamErrors
+          .listen((UvcStreamError e) => messages.add(e.message));
 
       testBindings.triggerError('error 1');
       testBindings.triggerError('error 2');
@@ -94,17 +96,20 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 100));
       await sub.cancel();
 
-      expect(messages, containsAllInOrder(<String>['error 1', 'error 2', 'error 3']));
+      expect(
+        messages,
+        containsAllInOrder(<String>['error 1', 'error 2', 'error 3']),
+      );
     });
 
     test('broadcast: two subscribers both receive the error', () async {
       final List<UvcStreamError> received1 = <UvcStreamError>[];
       final List<UvcStreamError> received2 = <UvcStreamError>[];
 
-      final StreamSubscription<UvcStreamError> sub1 =
-          uvcCamera.streamErrors.listen(received1.add);
-      final StreamSubscription<UvcStreamError> sub2 =
-          uvcCamera.streamErrors.listen(received2.add);
+      final StreamSubscription<UvcStreamError> sub1 = uvcCamera.streamErrors
+          .listen(received1.add);
+      final StreamSubscription<UvcStreamError> sub2 = uvcCamera.streamErrors
+          .listen(received2.add);
 
       testBindings.triggerError('broadcast native error');
 
@@ -119,8 +124,8 @@ void main() {
 
     test('cancelled subscription no longer receives errors', () async {
       final List<UvcStreamError> received = <UvcStreamError>[];
-      final StreamSubscription<UvcStreamError> sub =
-          uvcCamera.streamErrors.listen(received.add);
+      final StreamSubscription<UvcStreamError> sub = uvcCamera.streamErrors
+          .listen(received.add);
 
       testBindings.triggerError('before cancel');
       await Future<void>.delayed(const Duration(milliseconds: 100));

@@ -38,8 +38,9 @@ class _UvcTransformTestBindings {
   late final ffi.DynamicLibrary _lib;
   late final _DartInjectFrame _inject;
   // The shared instance's native session, the one the tests read back from.
-  final ffi.Pointer<ffi.Void> _session =
-      ffi.Pointer<ffi.Void>.fromAddress(nativeSessionHandleOf(uvcCamera));
+  final ffi.Pointer<ffi.Void> _session = ffi.Pointer<ffi.Void>.fromAddress(
+    nativeSessionHandleOf(uvcCamera),
+  );
 
   // Injects a flat list of pixel R values as an RGBA buffer.
   // G=B=0, A=255 for each pixel, so R uniquely identifies the pixel.
@@ -49,9 +50,9 @@ class _UvcTransformTestBindings {
     try {
       for (int i = 0; i < rValues.length; i++) {
         buf[i * 4 + 0] = rValues[i]; // R
-        buf[i * 4 + 1] = 0;          // G
-        buf[i * 4 + 2] = 0;          // B
-        buf[i * 4 + 3] = 255;        // A
+        buf[i * 4 + 1] = 0; // G
+        buf[i * 4 + 2] = 0; // B
+        buf[i * 4 + 3] = 255; // A
       }
       _inject(_session, buf, width, height);
     } finally {
@@ -114,8 +115,8 @@ void main() {
         const UvcPreviewTransform(rotation: 90),
       );
       expect(frame, isNotNull);
-      expect(frame!.width, srcH);  // 3
-      expect(frame.height, srcW);  // 2
+      expect(frame!.width, srcH); // 3
+      expect(frame.height, srcW); // 2
       expect(_rValues(frame), <int>[5, 3, 1, 6, 4, 2]);
     });
 
@@ -134,8 +135,8 @@ void main() {
         const UvcPreviewTransform(rotation: 270),
       );
       expect(frame, isNotNull);
-      expect(frame!.width, srcH);  // 3
-      expect(frame.height, srcW);  // 2
+      expect(frame!.width, srcH); // 3
+      expect(frame.height, srcW); // 2
       expect(_rValues(frame), <int>[2, 4, 6, 1, 3, 5]);
     });
 

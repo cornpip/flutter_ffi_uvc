@@ -2,10 +2,8 @@ import 'package:flutter/services.dart';
 
 class AndroidBridge {
   const AndroidBridge({
-    MethodChannel channel = const MethodChannel(
-      'flutter_ffi_uvc_example/gallery',
-    ),
-  }) : _channel = channel;
+    this._channel = const MethodChannel('flutter_ffi_uvc_example/gallery'),
+  });
 
   final MethodChannel _channel;
 
@@ -14,11 +12,14 @@ class AndroidBridge {
     required String displayName,
     String mimeType = 'image/png',
   }) {
-    return _channel.invokeMethod<String>('saveImageToGallery', <String, Object?>{
-      'bytes': bytes,
-      'displayName': displayName,
-      'mimeType': mimeType,
-    });
+    return _channel.invokeMethod<String>(
+      'saveImageToGallery',
+      <String, Object?>{
+        'bytes': bytes,
+        'displayName': displayName,
+        'mimeType': mimeType,
+      },
+    );
   }
 
   /// Moves a finished video file into the device gallery (MediaStore).
@@ -29,10 +30,13 @@ class AndroidBridge {
     required String displayName,
     String mimeType = 'video/mp4',
   }) {
-    return _channel.invokeMethod<String>('saveVideoToGallery', <String, Object?>{
-      'path': path,
-      'displayName': displayName,
-      'mimeType': mimeType,
-    });
+    return _channel.invokeMethod<String>(
+      'saveVideoToGallery',
+      <String, Object?>{
+        'path': path,
+        'displayName': displayName,
+        'mimeType': mimeType,
+      },
+    );
   }
 }

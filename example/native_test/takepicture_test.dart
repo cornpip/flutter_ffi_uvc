@@ -39,8 +39,9 @@ class _UvcTakePictureTestBindings {
   late final ffi.DynamicLibrary _lib;
   late final _DartInjectFrame _inject;
   // The shared instance's native session, the one the tests read back from.
-  final ffi.Pointer<ffi.Void> _session =
-      ffi.Pointer<ffi.Void>.fromAddress(nativeSessionHandleOf(uvcCamera));
+  final ffi.Pointer<ffi.Void> _session = ffi.Pointer<ffi.Void>.fromAddress(
+    nativeSessionHandleOf(uvcCamera),
+  );
 
   // Injects a solid-color RGBA frame.
   void injectSolid(int r, int g, int b, int width, int height) {
