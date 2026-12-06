@@ -1,4 +1,4 @@
-## 1.3.1-wip
+## 1.3.1
 
 - fix compiler warnings about unused variables and a label in the bundled
   libuvc when building for Linux
