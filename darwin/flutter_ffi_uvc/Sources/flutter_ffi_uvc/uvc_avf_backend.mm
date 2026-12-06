@@ -67,6 +67,7 @@ constexpr int kErrorInvalidParam = -2;  // UVC_ERROR_INVALID_PARAM
 constexpr int kErrorAccess = -3;        // UVC_ERROR_ACCESS
 constexpr int kErrorNoDevice = -4;      // UVC_ERROR_NO_DEVICE
 constexpr int kErrorBusy = -6;          // UVC_ERROR_BUSY
+constexpr int kErrorOverflow = -8;      // UVC_ERROR_OVERFLOW
 constexpr int kErrorNotSupported = -12; // UVC_ERROR_NOT_SUPPORTED
 constexpr int kErrorInvalidMode = -51;  // UVC_ERROR_INVALID_MODE
 
@@ -2200,7 +2201,7 @@ FFI_PLUGIN_EXPORT int uvc_get_supported_modes_json(uvc_session_t* session,
   char* json = reinterpret_cast<char*>(buffer);
   size_t offset = 0;
   if (!AppendJson(json, static_cast<size_t>(buffer_length), &offset, "[")) {
-    return 0;
+    return kErrorOverflow;
   }
   bool first = true;
   for (const ModeInfo& mode : s->modes) {
@@ -2210,12 +2211,12 @@ FFI_PLUGIN_EXPORT int uvc_get_supported_modes_json(uvc_session_t* session,
                     first ? "" : ",", mode.format, mode.format_name,
                     static_cast<unsigned>(mode.width),
                     static_cast<unsigned>(mode.height), mode.fps)) {
-      return 0;
+      return kErrorOverflow;
     }
     first = false;
   }
   if (!AppendJson(json, static_cast<size_t>(buffer_length), &offset, "]")) {
-    return 0;
+    return kErrorOverflow;
   }
   return static_cast<int>(offset);
 } catch (...) {
@@ -2313,7 +2314,7 @@ FFI_PLUGIN_EXPORT int uvc_ctrl_get_all_json(uvc_session_t* session,
   char* json = reinterpret_cast<char*>(buffer);
   size_t offset = 0;
   if (!AppendJson(json, static_cast<size_t>(buffer_length), &offset, "[")) {
-    return 0;
+    return kErrorOverflow;
   }
   bool first = true;
   for (const CtrlInfo& info : kCtrlTable) {
@@ -2333,12 +2334,12 @@ FFI_PLUGIN_EXPORT int uvc_ctrl_get_all_json(uvc_session_t* session,
                     "\"def\":%d,\"cur\":%d,\"res\":%d}",
                     first ? "" : ",", info.id, info.name, info.label,
                     info.ui_type, min_val, max_val, def_val, cur, res_val)) {
-      return 0;
+      return kErrorOverflow;
     }
     first = false;
   }
   if (!AppendJson(json, static_cast<size_t>(buffer_length), &offset, "]")) {
-    return 0;
+    return kErrorOverflow;
   }
   return static_cast<int>(offset);
 } catch (...) {
@@ -2357,7 +2358,7 @@ FFI_PLUGIN_EXPORT int uvc_ctrl_get_bm_controls_json(uvc_session_t* session,
   char* json = reinterpret_cast<char*>(buffer);
   size_t offset = 0;
   if (!AppendJson(json, static_cast<size_t>(buffer_length), &offset, "[")) {
-    return 0;
+    return kErrorOverflow;
   }
   bool first = true;
   for (const CtrlInfo& info : kCtrlTable) {
@@ -2367,12 +2368,12 @@ FFI_PLUGIN_EXPORT int uvc_ctrl_get_bm_controls_json(uvc_session_t* session,
                     "\"uiType\":\"%s\"}",
                     first ? "" : ",", info.id, info.name, info.label,
                     info.ui_type)) {
-      return 0;
+      return kErrorOverflow;
     }
     first = false;
   }
   if (!AppendJson(json, static_cast<size_t>(buffer_length), &offset, "]")) {
-    return 0;
+    return kErrorOverflow;
   }
   return static_cast<int>(offset);
 } catch (...) {

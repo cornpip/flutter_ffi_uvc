@@ -4,6 +4,8 @@
   libuvc when building for Linux
 - fix a crash on Android and Linux when a preview start runs out of
   memory. The start now fails with `UvcErrorCode.noMem`.
+- fix `supportedModes()`, `supportedControls()`, and `debugBmControls()`
+  returning an empty list for a device with many modes or controls
 
 ## 1.3.0
 

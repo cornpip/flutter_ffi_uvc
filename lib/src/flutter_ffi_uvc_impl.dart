@@ -7,6 +7,7 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter/services.dart';
 
 import 'flutter_ffi_uvc_bindings_generated.dart';
+import 'native_json.dart';
 import 'uvc_camera_api.dart';
 
 class _PreviewRequest {
@@ -322,23 +323,23 @@ class FfiUvcCamera implements UvcCamera, Finalizable {
   Map<String, dynamic>? _takeResultJson(int requestId) {
     if (_disposed || requestId <= 0) return null;
     // Room for an auto result with every candidate failing verbosely.
-    const int bufferLength = 128 * 1024;
-    final Pointer<Uint8> nativeBuffer = calloc<Uint8>(bufferLength);
+    final String? json;
     try {
-      final int copiedBytes = _bindings.uvc_take_request_result_json(
-        _s,
-        requestId,
-        nativeBuffer,
-        bufferLength,
+      json = readNativeJson(
+        128 * 1024,
+        (buffer, bufferLength) => _bindings.uvc_take_request_result_json(
+          _s,
+          requestId,
+          buffer,
+          bufferLength,
+        ),
       );
-      if (copiedBytes <= 0) return null;
-      return jsonDecode(
-            nativeBuffer.cast<Utf8>().toDartString(length: copiedBytes),
-          )
-          as Map<String, dynamic>;
-    } finally {
-      calloc.free(nativeBuffer);
+    } on UvcException {
+      // Starts report failures as results, so a result too large to read
+      // counts as no result instead of escaping as an exception.
+      return null;
     }
+    return json == null ? null : jsonDecode(json) as Map<String, dynamic>;
   }
 
   UvcPreviewStartResult _startResultFromJson(
@@ -1330,58 +1331,40 @@ class FfiUvcCamera implements UvcCamera, Finalizable {
   /// the device exposes no UVC controls.
   @override
   List<UvcCameraControl> supportedControls() {
-    const int bufferLength = 32 * 1024;
-    final Pointer<Uint8> nativeBuffer = calloc<Uint8>(bufferLength);
-    try {
-      final int copiedBytes = _bindings.uvc_ctrl_get_all_json(
-        _s,
-        nativeBuffer,
-        bufferLength,
-      );
-      if (copiedBytes <= 0) {
-        return const <UvcCameraControl>[];
-      }
-      final String jsonString = nativeBuffer.cast<Utf8>().toDartString(
-        length: copiedBytes,
-      );
-      final List<dynamic> decoded = jsonDecode(jsonString) as List<dynamic>;
-      return decoded
-          .map(
-            (dynamic item) =>
-                UvcCameraControl.fromJson(item as Map<String, dynamic>),
-          )
-          .toList();
-    } finally {
-      calloc.free(nativeBuffer);
+    final String? jsonString = readNativeJson(
+      32 * 1024,
+      (buffer, bufferLength) =>
+          _bindings.uvc_ctrl_get_all_json(_s, buffer, bufferLength),
+    );
+    if (jsonString == null) {
+      return const <UvcCameraControl>[];
     }
+    final List<dynamic> decoded = jsonDecode(jsonString) as List<dynamic>;
+    return decoded
+        .map(
+          (dynamic item) =>
+              UvcCameraControl.fromJson(item as Map<String, dynamic>),
+        )
+        .toList();
   }
 
   @override
   List<UvcBmControlInfo> debugBmControls() {
-    const int bufferLength = 16 * 1024;
-    final Pointer<Uint8> nativeBuffer = calloc<Uint8>(bufferLength);
-    try {
-      final int copiedBytes = _bindings.uvc_ctrl_get_bm_controls_json(
-        _s,
-        nativeBuffer,
-        bufferLength,
-      );
-      if (copiedBytes <= 0) {
-        return const <UvcBmControlInfo>[];
-      }
-      final String jsonString = nativeBuffer.cast<Utf8>().toDartString(
-        length: copiedBytes,
-      );
-      final List<dynamic> decoded = jsonDecode(jsonString) as List<dynamic>;
-      return decoded
-          .map(
-            (dynamic item) =>
-                UvcBmControlInfo.fromJson(item as Map<String, dynamic>),
-          )
-          .toList();
-    } finally {
-      calloc.free(nativeBuffer);
+    final String? jsonString = readNativeJson(
+      16 * 1024,
+      (buffer, bufferLength) =>
+          _bindings.uvc_ctrl_get_bm_controls_json(_s, buffer, bufferLength),
+    );
+    if (jsonString == null) {
+      return const <UvcBmControlInfo>[];
     }
+    final List<dynamic> decoded = jsonDecode(jsonString) as List<dynamic>;
+    return decoded
+        .map(
+          (dynamic item) =>
+              UvcBmControlInfo.fromJson(item as Map<String, dynamic>),
+        )
+        .toList();
   }
 
   /// Returns the current value of [controlId]. Returns null if the device is
@@ -1581,35 +1564,25 @@ class FfiUvcCamera implements UvcCamera, Finalizable {
 
   @override
   List<UvcCameraMode> supportedModes() {
-    const int bufferLength = 64 * 1024;
-    final Pointer<Uint8> nativeBuffer = calloc<Uint8>(bufferLength);
-    try {
-      final int copiedBytes = _bindings.uvc_get_supported_modes_json(
-        _s,
-        nativeBuffer,
-        bufferLength,
-      );
-      if (copiedBytes <= 0) {
-        return const <UvcCameraMode>[];
-      }
-
-      final String jsonString = nativeBuffer.cast<Utf8>().toDartString(
-        length: copiedBytes,
-      );
-      final List<dynamic> decoded = jsonDecode(jsonString) as List<dynamic>;
-      // The native layer emits one entry per descriptor interval, and integer
-      // fps truncation can collapse distinct intervals into identical mode
-      // tuples. Dedupe so consumers never see duplicates.
-      return decoded
-          .map(
-            (dynamic item) =>
-                UvcCameraMode.fromJson(item as Map<String, dynamic>),
-          )
-          .toSet()
-          .toList();
-    } finally {
-      calloc.free(nativeBuffer);
+    final String? jsonString = readNativeJson(
+      64 * 1024,
+      (buffer, bufferLength) =>
+          _bindings.uvc_get_supported_modes_json(_s, buffer, bufferLength),
+    );
+    if (jsonString == null) {
+      return const <UvcCameraMode>[];
     }
+    final List<dynamic> decoded = jsonDecode(jsonString) as List<dynamic>;
+    // The native layer emits one entry per descriptor interval, and integer
+    // fps truncation can collapse distinct intervals into identical mode
+    // tuples. Dedupe so consumers never see duplicates.
+    return decoded
+        .map(
+          (dynamic item) =>
+              UvcCameraMode.fromJson(item as Map<String, dynamic>),
+        )
+        .toSet()
+        .toList();
   }
 }
 
