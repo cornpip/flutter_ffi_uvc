@@ -644,8 +644,8 @@ class FlutterFfiUvcBindings {
       >();
 
   /// Copies the result JSON of a completed start or auto request and drops
-  /// it. Returns bytes written, or 0 when there is none or it does not fit,
-  /// in which case it is kept for a larger buffer.
+  /// it. Returns bytes written, 0 when there is none, or UVC_ERROR_OVERFLOW
+  /// (-8) when it does not fit, in which case it is kept for a larger buffer.
   int uvc_take_request_result_json(
     ffi.Pointer<uvc_session_t> session,
     int request_id,
@@ -765,6 +765,8 @@ class FlutterFfiUvcBindings {
         int Function(ffi.Pointer<uvc_session_t>, ffi.Pointer<ffi.Uint8>, int)
       >();
 
+  /// Returns bytes written, 0 when no device is open, or UVC_ERROR_OVERFLOW
+  /// (-8) when the list does not fit in the buffer.
   int uvc_get_supported_modes_json(
     ffi.Pointer<uvc_session_t> session,
     ffi.Pointer<ffi.Uint8> buffer,
@@ -1050,7 +1052,8 @@ class FlutterFfiUvcBindings {
       .asFunction<int Function(ffi.Pointer<uvc_session_t>)>();
 
   /// Returns JSON array of all controls the device supports, with min/max/def/cur/res fields.
-  /// Returns number of bytes written, or 0 on failure.
+  /// Returns number of bytes written, 0 on failure, or UVC_ERROR_OVERFLOW (-8)
+  /// when the list does not fit in the buffer.
   int uvc_ctrl_get_all_json(
     ffi.Pointer<uvc_session_t> session,
     ffi.Pointer<ffi.Uint8> buffer,
@@ -1075,7 +1078,8 @@ class FlutterFfiUvcBindings {
       >();
 
   /// Returns JSON array of controls present in descriptor bmControls only.
-  /// Debug helper: does not probe GET_CUR/GET_MIN/GET_MAX.
+  /// Debug helper: does not probe GET_CUR/GET_MIN/GET_MAX. Returns like
+  /// uvc_ctrl_get_all_json.
   int uvc_ctrl_get_bm_controls_json(
     ffi.Pointer<uvc_session_t> session,
     ffi.Pointer<ffi.Uint8> buffer,

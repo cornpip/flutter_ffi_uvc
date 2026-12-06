@@ -1869,7 +1869,7 @@ static int write_modes_json_locked(uvc_session_t *s, uint8_t *buffer, int buffer
   const uvc_format_desc_t *format_desc = uvc_get_format_descs(s->devh);
 
   if (!append_json(json, (size_t)buffer_length, &offset, "[")) {
-    return 0;
+    return UVC_ERROR_OVERFLOW;
   }
 
   UVC_LOGD("UVC_NATIVE", "enumerating supported modes");
@@ -1926,7 +1926,7 @@ static int write_modes_json_locked(uvc_session_t *s, uint8_t *buffer, int buffer
                   frame_desc->wWidth,
                   frame_desc->wHeight,
                   fps)) {
-            return 0;
+            return UVC_ERROR_OVERFLOW;
           }
           first_mode = 0;
         }
@@ -1944,7 +1944,7 @@ static int write_modes_json_locked(uvc_session_t *s, uint8_t *buffer, int buffer
                 frame_desc->wWidth,
                 frame_desc->wHeight,
                 fps)) {
-          return 0;
+          return UVC_ERROR_OVERFLOW;
         }
         first_mode = 0;
       }
@@ -1952,7 +1952,7 @@ static int write_modes_json_locked(uvc_session_t *s, uint8_t *buffer, int buffer
   }
 
   if (!append_json(json, (size_t)buffer_length, &offset, "]")) {
-    return 0;
+    return UVC_ERROR_OVERFLOW;
   }
 
   UVC_LOGD("UVC_NATIVE", "supported modes json bytes=%zu", offset);
@@ -3652,7 +3652,7 @@ static int ctrl_get_all_json_usb_locked(uvc_device_handle_t *devh, uint8_t *buff
   int first = 1;
 
   if (!append_json(json, (size_t)buffer_length, &offset, "[")) {
-    return 0;
+    return UVC_ERROR_OVERFLOW;
   }
 
   for (int i = 0; i < k_ctrl_table_size; ++i) {
@@ -3685,7 +3685,7 @@ static int ctrl_get_all_json_usb_locked(uvc_device_handle_t *devh, uint8_t *buff
             info->id, info->name, info->label,
             info->ui_type,
             min_val, max_val, def_val, cur, res_val)) {
-      return 0;
+      return UVC_ERROR_OVERFLOW;
     }
     first = 0;
     UVC_LOGD(
@@ -3695,7 +3695,7 @@ static int ctrl_get_all_json_usb_locked(uvc_device_handle_t *devh, uint8_t *buff
   }
 
   if (!append_json(json, (size_t)buffer_length, &offset, "]")) {
-    return 0;
+    return UVC_ERROR_OVERFLOW;
   }
 
   return (int)offset;
@@ -3740,7 +3740,7 @@ static int ctrl_get_bm_controls_json_usb_locked(uvc_device_handle_t *devh, uint8
   int first = 1;
 
   if (!append_json(json, (size_t)buffer_length, &offset, "[")) {
-    return 0;
+    return UVC_ERROR_OVERFLOW;
   }
 
   for (int i = 0; i < k_ctrl_table_size; ++i) {
@@ -3755,13 +3755,13 @@ static int ctrl_get_bm_controls_json_usb_locked(uvc_device_handle_t *devh, uint8
             "%s{\"id\":%d,\"name\":\"%s\",\"label\":\"%s\",\"uiType\":\"%s\"}",
             first ? "" : ",",
             info->id, info->name, info->label, info->ui_type)) {
-      return 0;
+      return UVC_ERROR_OVERFLOW;
     }
     first = 0;
   }
 
   if (!append_json(json, (size_t)buffer_length, &offset, "]")) {
-    return 0;
+    return UVC_ERROR_OVERFLOW;
   }
 
   return (int)offset;

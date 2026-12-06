@@ -39,6 +39,7 @@ using uvc_guard::GuardedVoid;
 
 constexpr int kErrorInvalidParam = -2;  // UVC_ERROR_INVALID_PARAM
 constexpr int kErrorNoDevice = -4;      // UVC_ERROR_NO_DEVICE
+constexpr int kErrorOverflow = -8;      // UVC_ERROR_OVERFLOW
 constexpr int kErrorInterrupted = -10;  // UVC_ERROR_INTERRUPTED
 constexpr int kFormatMjpeg = 7;         // UVC_FRAME_FORMAT_MJPEG
 constexpr int kFormatH264 = 8;          // UVC_FRAME_FORMAT_H264
@@ -753,7 +754,9 @@ FFI_PLUGIN_EXPORT int uvc_take_request_result_json(uvc_session_t *session,
     if (it == state->results.end()) return 0;
     const std::string &json = it->second;
     // Kept when it does not fit, so a larger buffer can fetch it.
-    if (json.size() >= static_cast<size_t>(buffer_length)) return 0;
+    if (json.size() >= static_cast<size_t>(buffer_length)) {
+      return kErrorOverflow;
+    }
     memcpy(buffer, json.data(), json.size());
     buffer[json.size()] = 0;
     const int written = static_cast<int>(json.size());
