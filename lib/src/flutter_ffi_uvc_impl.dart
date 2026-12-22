@@ -763,7 +763,16 @@ class FfiUvcCamera implements UvcCamera, Finalizable {
   }
 
   @override
-  Future<void> dispose() => _disposing ??= _disposeImpl();
+  Future<void> dispose() {
+    final Future<void> disposing = _disposing ??= _disposeImpl();
+    // A teardown that could not be queued leaves the instance usable, and the
+    // next call tries again. Cleared here, after the assignment above, since
+    // that failure is thrown before _disposeImpl's first await.
+    disposing.catchError((Object _) {
+      if (!_disposed && identical(_disposing, disposing)) _disposing = null;
+    });
+    return disposing;
+  }
 
   Future<void> _disposeImpl() async {
     // Mark disposed before the first await so a re-entrant dispose() or a
@@ -785,7 +794,6 @@ class FfiUvcCamera implements UvcCamera, Finalizable {
     if (destroyId == UvcErrorCode.noMem.nativeValue ||
         destroyId == UvcErrorCode.other.nativeValue) {
       _disposed = false;
-      _disposing = null;
       throw _fail(
         UvcErrorCode.fromNativeValue(destroyId)!,
         'Dispose failed: the native teardown could not be queued',
