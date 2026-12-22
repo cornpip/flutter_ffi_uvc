@@ -86,8 +86,9 @@ class FfiUvcCamera implements UvcCamera, Finalizable {
     _channelDeviceEvents = null;
   }
 
-  // Devices open or being opened in this process, so two instances never
-  // open the same one. Weak so an undisposed instance can still be collected.
+  // The instance each open device belongs to, for routing detach events.
+  // The native layer decides busy, not this map. Weak so an undisposed
+  // instance can still be collected.
   static final Map<int, WeakReference<FfiUvcCamera>> _openDevices =
       <int, WeakReference<FfiUvcCamera>>{};
   int? _openedDeviceId;
@@ -98,7 +99,7 @@ class FfiUvcCamera implements UvcCamera, Finalizable {
     return holder;
   }
 
-  void _releaseDeviceClaim(int deviceId) {
+  void _releaseDeviceRoute(int deviceId) {
     if (_openDevices[deviceId]?.target == this) {
       _openDevices.remove(deviceId);
       _releaseChannelDeviceEvents();
@@ -114,12 +115,12 @@ class FfiUvcCamera implements UvcCamera, Finalizable {
   void _forgetOpenedDevice() {
     final int? deviceId = _openedDeviceId;
     _openedDeviceId = null;
-    if (deviceId != null) _releaseDeviceClaim(deviceId);
+    if (deviceId != null) _releaseDeviceRoute(deviceId);
   }
 
   void _rememberOpenedDevice(int deviceId) {
     // An earlier open of this instance may have completed meanwhile. The
-    // native open just closed its device, so its claim ends here.
+    // native open just closed its device, so its detach route ends here.
     _forgetOpenedDevice();
     _openedDeviceId = deviceId;
     _ensureChannelDeviceEvents();
@@ -643,20 +644,21 @@ class FfiUvcCamera implements UvcCamera, Finalizable {
     _ensureSupportedPlatform();
     _throwIfDisposed();
     _dartLastError = null;
-    final FfiUvcCamera? holder = _deviceHolder(deviceId);
-    if (holder != null && holder != this) {
+    // The native layer claims the device until it is closed. Until then an
+    // open from another instance gets busy.
+    final int requestId = _bindings.uvc_request_open_device(_s, deviceId);
+    if (requestId == UvcErrorCode.busy.nativeValue) {
       throw _fail(
         UvcErrorCode.busy,
         'Device $deviceId is open in another UvcCamera instance',
       );
     }
-    // The queued open closes this instance's device first, so its claim
-    // ends here. The new one is claimed now so a concurrent open on another
-    // instance sees it as busy. Released again on failure.
+    // The queued open closes this instance's device first.
     _forgetOpenedDevice();
-    _openDevices[deviceId] = WeakReference<FfiUvcCamera>(this);
+    if (requestId > 0) {
+      _openDevices[deviceId] = WeakReference<FfiUvcCamera>(this);
+    }
     _resetStallTracking();
-    final int requestId = _bindings.uvc_request_open(_s);
     final Future<int> done = _awaitRequest(requestId);
     Object? platformError;
     StackTrace? platformStack;
@@ -689,9 +691,9 @@ class FfiUvcCamera implements UvcCamera, Finalizable {
     }
     // The native open closed whatever this instance held before it failed,
     // and a close queued by dispose() takes the device back either way, so
-    // an earlier open's claim ends here too.
+    // an earlier open's detach route ends here too.
     _forgetOpenedDevice();
-    _releaseDeviceClaim(deviceId);
+    _releaseDeviceRoute(deviceId);
     if (platformError != null && !_disposed) {
       Error.throwWithStackTrace(platformError!, platformStack!);
     }
@@ -753,6 +755,13 @@ class FfiUvcCamera implements UvcCamera, Finalizable {
 
   Future<void>? _disposing;
 
+  void _releaseForDispose() {
+    _forgetOpenedDevice();
+    _stallTimer?.cancel();
+    _stallTimer = null;
+    _stallConfig = null;
+  }
+
   @override
   Future<void> dispose() => _disposing ??= _disposeImpl();
 
@@ -760,37 +769,34 @@ class FfiUvcCamera implements UvcCamera, Finalizable {
     // Mark disposed before the first await so a re-entrant dispose() or a
     // concurrent open cannot see the session.
     _disposed = true;
-    _forgetOpenedDevice();
     final Pointer<uvc_session_t>? session = _session;
-    _session = null;
-    _stallTimer?.cancel();
-    _stallTimer = null;
-    _stallConfig = null;
     if (session == null) {
+      _releaseForDispose();
       await _streamErrorController.close();
       await _stallEventController.close();
       return;
     }
-    _finalizer.detach(this);
     // Teardown is a request like any other. It interrupts a start in
     // progress, reports the requests it drains, and completes once the
-    // device is closed. Waiting for it never blocks this isolate, so the
-    // native threads reporting into it stay free to finish.
+    // device is closed. It is queued before any state is cleared, so if it
+    // cannot be queued the instance keeps its device and claim, and a later
+    // dispose() or the finalizer can try again.
     final int destroyId = _bindings.uvc_request_destroy(session);
-    await _awaitRequest(destroyId);
     if (destroyId == UvcErrorCode.noMem.nativeValue ||
         destroyId == UvcErrorCode.other.nativeValue) {
-      // The teardown could not be queued, so the session lives on and may
-      // still call the callables. Keep everything, so a later dispose() or
-      // the finalizer can try again.
-      _session = session;
-      _finalizer.attach(this, session.cast<Void>(), detach: this);
+      _disposed = false;
       _disposing = null;
       throw _fail(
         UvcErrorCode.fromNativeValue(destroyId)!,
         'Dispose failed: the native teardown could not be queued',
       );
     }
+    _finalizer.detach(this);
+    _session = null;
+    _releaseForDispose();
+    // Waiting never blocks this isolate, so the native threads reporting
+    // into the session stay free to finish.
+    await _awaitRequest(destroyId);
     try {
       _requestCallable?.close();
       _requestCallable = null;

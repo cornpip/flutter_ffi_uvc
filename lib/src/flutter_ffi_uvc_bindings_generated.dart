@@ -434,6 +434,26 @@ class FlutterFfiUvcBindings {
   late final _uvc_request_open = _uvc_request_openPtr
       .asFunction<int Function(ffi.Pointer<uvc_session_t>)>();
 
+  /// uvc_request_open that also claims device_key (the platform's device id),
+  /// so two sessions never open the same device. Returns UVC_ERROR_BUSY and
+  /// queues nothing while another session has the claim. The claim ends when
+  /// this open fails, the device is closed, or the session is destroyed.
+  int uvc_request_open_device(
+    ffi.Pointer<uvc_session_t> session,
+    int device_key,
+  ) {
+    return _uvc_request_open_device(session, device_key);
+  }
+
+  late final _uvc_request_open_devicePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int64 Function(ffi.Pointer<uvc_session_t>, ffi.Int64)
+        >
+      >('uvc_request_open_device');
+  late final _uvc_request_open_device = _uvc_request_open_devicePtr
+      .asFunction<int Function(ffi.Pointer<uvc_session_t>, int)>();
+
   /// Hands the fd (or Windows and macOS device id) to a queued open. fd < 0 fails the
   /// open with UVC_ERROR_NO_DEVICE. Returns 0 when the request took the fd,
   /// which the session then owns until it reports device_released, and
@@ -1534,7 +1554,8 @@ class FlutterFfiUvcBindings {
 
 final class uvc_session extends ffi.Opaque {}
 
-/// One camera per session. Sessions share nothing except the log level.
+/// One camera per session. Sessions share nothing except the log level and
+/// the device claims of uvc_request_open_device.
 /// Every call may arrive on any thread, including several threads for one
 /// session, and backends serialize internally. Listeners may run on native
 /// threads. A NULL session behaves like a closed one. Int-returning calls return

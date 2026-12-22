@@ -32,7 +32,8 @@
 extern "C" {
 #endif
 
-// One camera per session. Sessions share nothing except the log level.
+// One camera per session. Sessions share nothing except the log level and
+// the device claims of uvc_request_open_device.
 // Every call may arrive on any thread, including several threads for one
 // session, and backends serialize internally. Listeners may run on native
 // threads. A NULL session behaves like a closed one. Int-returning calls return
@@ -179,6 +180,14 @@ FFI_PLUGIN_EXPORT int uvc_set_request_listener(
 // ends the wait with UVC_ERROR_INTERRUPTED. An fd already supplied is
 // opened, and the close then takes it back. A stop leaves opens alone.
 FFI_PLUGIN_EXPORT int64_t uvc_request_open(uvc_session_t *session);
+
+// uvc_request_open that also claims device_key (the platform's device id),
+// so two sessions never open the same device. Returns UVC_ERROR_BUSY and
+// queues nothing while another session has the claim. The claim ends when
+// this open fails, the device is closed, or the session is destroyed.
+FFI_PLUGIN_EXPORT int64_t uvc_request_open_device(
+    uvc_session_t *session,
+    int64_t device_key);
 
 // Hands the fd (or Windows and macOS device id) to a queued open. fd < 0 fails the
 // open with UVC_ERROR_NO_DEVICE. Returns 0 when the request took the fd,

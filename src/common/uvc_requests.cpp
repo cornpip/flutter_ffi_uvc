@@ -10,7 +10,13 @@
 // Locks: State::mutex guards the queue and flags and is never held while a
 // backend call or a listener runs. State::listener_mutex is held while the
 // request listener runs. g_platform.mutex is held while a platform
-// callback runs. g_states_mutex is a leaf lock for the table.
+// callback runs. g_states_mutex is a leaf lock for the table and the device
+// claims.
+//
+// A device claim records which session holds a device or has an open of it
+// queued. uvc_request_open_device fails with UVC_ERROR_BUSY while another
+// session has the claim. A claim ends when the open that made it fails, the
+// device is closed, or the session is destroyed.
 
 #include "uvc_requests_internal.h"
 #include "uvc_guard.h"
@@ -39,6 +45,7 @@ using uvc_guard::GuardedVoid;
 
 constexpr int kErrorInvalidParam = -2;  // UVC_ERROR_INVALID_PARAM
 constexpr int kErrorNoDevice = -4;      // UVC_ERROR_NO_DEVICE
+constexpr int kErrorBusy = -6;          // UVC_ERROR_BUSY
 constexpr int kErrorOverflow = -8;      // UVC_ERROR_OVERFLOW
 constexpr int kErrorInterrupted = -10;  // UVC_ERROR_INTERRUPTED
 constexpr int kFormatMjpeg = 7;         // UVC_FRAME_FORMAT_MJPEG
@@ -58,6 +65,9 @@ struct Request {
   std::vector<uvc_mode_t> modes;
   int prefer_quality = 0;
   int max_candidates = 0;
+  // Open only. The device it claims, if it names one.
+  bool claims_device = false;
+  int64_t device_key = 0;
   // Destroy only. Zero for a teardown whose caller is already gone.
   bool notify = true;
 };
@@ -112,6 +122,39 @@ std::map<uint64_t, std::shared_ptr<State>> g_states;
 std::set<uint64_t> g_shut_down;
 PlatformListener g_platform;
 
+struct DeviceClaim {
+  uint64_t session_id = 0;
+  // The open request that made the claim.
+  int64_t request_id = 0;
+};
+// Guarded by g_states_mutex, keyed by the device key the caller named.
+std::map<int64_t, DeviceClaim> g_claims;
+
+// Ends the claim the request made. Does nothing if a later open on the same
+// session has taken it over.
+void ReleaseClaim(uint64_t session_id, int64_t request_id) {
+  if (request_id == 0) return;
+  std::lock_guard<std::mutex> lock(g_states_mutex);
+  for (auto it = g_claims.begin(); it != g_claims.end(); ++it) {
+    if (it->second.session_id == session_id &&
+        it->second.request_id == request_id) {
+      g_claims.erase(it);
+      return;
+    }
+  }
+}
+
+void ReleaseSessionClaims(uint64_t session_id) {
+  std::lock_guard<std::mutex> lock(g_states_mutex);
+  for (auto it = g_claims.begin(); it != g_claims.end();) {
+    if (it->second.session_id == session_id) {
+      it = g_claims.erase(it);
+    } else {
+      ++it;
+    }
+  }
+}
+
 std::shared_ptr<State> FindState(uvc_session_t *session, bool create) {
   if (session == nullptr) return nullptr;
   const uint64_t id = uvc_session_id(session);
@@ -152,6 +195,7 @@ void CloseDeviceAndRelease(State &st) {
     released = st.held_request;
     st.held_request = 0;
   }
+  ReleaseClaim(st.session_id, released);
   if (released != 0) NotifyDeviceReleased(st.session_id, released);
 }
 
@@ -422,6 +466,8 @@ void RunDestroy(const std::shared_ptr<State> &state, const Request &r) {
   }
 
   CloseDeviceAndRelease(st);
+  // Also ends the claims of the opens drained above.
+  ReleaseSessionClaims(id);
   // The device is closed, so no callback can be in flight and clearing the
   // slot returns at once.
   uvc_set_error_listener(session, nullptr, nullptr);
@@ -471,6 +517,7 @@ void WorkerMain(std::shared_ptr<State> state) {
     if (draining) {
       // Queued ahead of a teardown, so it never reaches the device. Its fd,
       // if one was supplied, goes back in RunDestroy.
+      if (r.op == UVC_REQUEST_OPEN) ReleaseClaim(st.session_id, r.id);
       Complete(st, r, kErrorNoDevice);
       continue;
     }
@@ -509,6 +556,10 @@ void WorkerMain(std::shared_ptr<State> state) {
         GuardedVoid([&] { uvc_stop_preview(st.session); });
       }
     }
+    // A failed open holds no device. Its claim ends before the caller hears.
+    if (r.op == UVC_REQUEST_OPEN && result != 0) {
+      GuardedVoid([&] { ReleaseClaim(st.session_id, r.id); });
+    }
     Complete(st, r, result);
   }
 }
@@ -519,6 +570,22 @@ int64_t Enqueue(const std::shared_ptr<State> &state, Request r) {
   State &st = *state;
   std::lock_guard<std::mutex> lock(st.mutex);
   if (st.shutting_down && r.op != UVC_REQUEST_DESTROY) return kErrorNoDevice;
+  const bool claims = r.claims_device;
+  const int64_t key = r.device_key;
+  // Checked and recorded under one lock, so two sessions cannot both claim
+  // a device.
+  std::unique_lock<std::mutex> claims_lock(g_states_mutex, std::defer_lock);
+  DeviceClaim previous;
+  bool replaces = false;
+  if (claims) {
+    claims_lock.lock();
+    auto it = g_claims.find(key);
+    if (it != g_claims.end()) {
+      if (it->second.session_id != st.session_id) return kErrorBusy;
+      previous = it->second;
+      replaces = true;
+    }
+  }
   const int64_t id = g_next_request_id.fetch_add(1);
   const int op = r.op;
   r.id = id;
@@ -527,15 +594,25 @@ int64_t Enqueue(const std::shared_ptr<State> &state, Request r) {
   st.queue.push_back(std::move(r));
   try {
     if (op == UVC_REQUEST_OPEN) st.open_fds[id] = -2;
+    // A claim this session already has moves to the new open.
+    if (claims) g_claims[key] = DeviceClaim{st.session_id, id};
     if (!st.worker_started) {
       std::thread(WorkerMain, state).detach();
       st.worker_started = true;
     }
   } catch (...) {
+    if (claims) {
+      if (replaces) {
+        g_claims[key] = previous;
+      } else {
+        g_claims.erase(key);
+      }
+    }
     st.open_fds.erase(id);
     st.queue.pop_back();
     throw;
   }
+  if (claims) claims_lock.unlock();
   st.latest_id = id;
   if (op == UVC_REQUEST_STOP || op == UVC_REQUEST_CLOSE) {
     st.pending_interrupts += 1;
@@ -642,6 +719,19 @@ FFI_PLUGIN_EXPORT int64_t uvc_request_open(uvc_session_t *session) {
     if (!state) return kErrorInvalidParam;
     Request r;
     r.op = UVC_REQUEST_OPEN;
+    return Enqueue(state, std::move(r));
+  });
+}
+
+FFI_PLUGIN_EXPORT int64_t uvc_request_open_device(uvc_session_t *session,
+                                                  int64_t device_key) {
+  return GuardedCode([&]() -> int64_t {
+    std::shared_ptr<State> state = FindState(session, true);
+    if (!state) return kErrorInvalidParam;
+    Request r;
+    r.op = UVC_REQUEST_OPEN;
+    r.claims_device = true;
+    r.device_key = device_key;
     return Enqueue(state, std::move(r));
   });
 }

@@ -87,8 +87,9 @@ await rear.dispose();
 ```
 
 A device already open in another instance of this app fails with
-`UvcErrorCode.busy`. Cameras held by other processes cannot be detected in
-advance and fail at open instead.
+`UvcErrorCode.busy` until that instance has closed it, so await its
+`closeUsbDevice()` or `dispose()` first. Cameras held by other processes
+cannot be detected in advance and fail at open instead.
 
 Lifecycle calls on one instance run one at a time, in call order.
 `stopPreview()`, `closeUsbDevice()`, and `dispose()` end a start in
