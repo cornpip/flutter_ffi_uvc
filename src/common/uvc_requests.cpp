@@ -195,8 +195,9 @@ void CloseDeviceAndRelease(State &st) {
     released = st.held_request;
     st.held_request = 0;
   }
-  ReleaseClaim(st.session_id, released);
   if (released != 0) NotifyDeviceReleased(st.session_id, released);
+  // After the platform has the fd back, so the next open gets a free device.
+  ReleaseClaim(st.session_id, released);
 }
 
 void AppendJsonString(std::string &out, const char *text) {

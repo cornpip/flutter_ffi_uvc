@@ -653,36 +653,34 @@ class FfiUvcCamera implements UvcCamera, Finalizable {
         'Device $deviceId is open in another UvcCamera instance',
       );
     }
+    // Nothing was queued, so the device this instance holds stays open.
+    if (requestId <= 0) _throwRequestFailure(requestId, null);
     // The queued open closes this instance's device first.
     _forgetOpenedDevice();
-    if (requestId > 0) {
-      _openDevices[deviceId] = WeakReference<FfiUvcCamera>(this);
-    }
+    _openDevices[deviceId] = WeakReference<FfiUvcCamera>(this);
     _resetStallTracking();
     final Future<int> done = _awaitRequest(requestId);
     Object? platformError;
     StackTrace? platformStack;
-    if (requestId > 0) {
-      // The platform hands the fd straight to the queued open. Its failure
-      // fails the open, and its answer after a cancelled open is refused
-      // there, so this call is never waited on.
-      unawaited(
-        _usbChannel
-            .invokeMethod<void>('openUsbDevice', <String, Object?>{
-              'sessionHandle': nativeSessionHandle,
-              'deviceId': deviceId,
-              'requestId': requestId,
-            })
-            .then(
-              (_) {},
-              onError: (Object error, StackTrace stack) {
-                platformError = error;
-                platformStack = stack;
-                if (!_disposed) _bindings.uvc_supply_fd(_s, requestId, -1);
-              },
-            ),
-      );
-    }
+    // The platform hands the fd straight to the queued open. Its failure
+    // fails the open, and its answer after a cancelled open is refused
+    // there, so this call is never waited on.
+    unawaited(
+      _usbChannel
+          .invokeMethod<void>('openUsbDevice', <String, Object?>{
+            'sessionHandle': nativeSessionHandle,
+            'deviceId': deviceId,
+            'requestId': requestId,
+          })
+          .then(
+            (_) {},
+            onError: (Object error, StackTrace stack) {
+              platformError = error;
+              platformStack = stack;
+              if (!_disposed) _bindings.uvc_supply_fd(_s, requestId, -1);
+            },
+          ),
+    );
     final int result = await done;
     if (result == 0 && !_disposed) {
       _setupNativeErrorListener();
@@ -763,16 +761,7 @@ class FfiUvcCamera implements UvcCamera, Finalizable {
   }
 
   @override
-  Future<void> dispose() {
-    final Future<void> disposing = _disposing ??= _disposeImpl();
-    // A teardown that could not be queued leaves the instance usable, and the
-    // next call tries again. Cleared here, after the assignment above, since
-    // that failure is thrown before _disposeImpl's first await.
-    disposing.catchError((Object _) {
-      if (!_disposed && identical(_disposing, disposing)) _disposing = null;
-    });
-    return disposing;
-  }
+  Future<void> dispose() => _disposing ??= _disposeImpl();
 
   Future<void> _disposeImpl() async {
     // Mark disposed before the first await so a re-entrant dispose() or a
@@ -794,6 +783,11 @@ class FfiUvcCamera implements UvcCamera, Finalizable {
     if (destroyId == UvcErrorCode.noMem.nativeValue ||
         destroyId == UvcErrorCode.other.nativeValue) {
       _disposed = false;
+      // The next dispose() tries again. Cleared in a microtask, since this
+      // runs before dispose() stores the future that this throw fails.
+      scheduleMicrotask(() {
+        if (!_disposed) _disposing = null;
+      });
       throw _fail(
         UvcErrorCode.fromNativeValue(destroyId)!,
         'Dispose failed: the native teardown could not be queued',
