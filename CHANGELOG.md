@@ -1,3 +1,11 @@
+## 1.4.0-wip
+
+- change `openUsbDevice()` to fail with `UvcErrorCode.busy` until another
+  instance has closed the device, not only until it asked to. Await
+  `closeUsbDevice()` or `dispose()` before opening the device elsewhere
+- fix a failed `dispose()` letting another `UvcCamera` instance open the
+  device the first one still holds, and leaving the first instance unusable
+
 ## 1.3.1
 
 - fix compiler warnings about unused variables and a label in the bundled

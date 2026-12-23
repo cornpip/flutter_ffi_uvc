@@ -1193,8 +1193,10 @@ abstract interface class UvcCamera {
   /// the device is closed first, so calling this again is also how you switch
   /// between devices. Other instances are not affected. A device that another
   /// [UvcCamera] instance in this app holds open fails with
-  /// [UvcErrorCode.busy]. Cameras held by other processes cannot be detected
-  /// in advance and fail at open instead.
+  /// [UvcErrorCode.busy] until that instance has closed it, so await its
+  /// [closeUsbDevice] or [dispose] before opening the device here. Cameras
+  /// held by other processes cannot be detected in advance and fail at open
+  /// instead.
   /// On any failure nothing is left open: the previous session's teardown is
   /// not rolled back, and a partially opened new device is closed before the
   /// error is reported. Mode selection and preview start are left to the
