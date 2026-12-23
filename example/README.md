@@ -40,3 +40,16 @@ The app stays open after the test. The result is the last line of
 `/tmp/uvc_smoke.log`, `All tests passed!` or `Some tests failed.`, and the
 `[smoke ...]` lines above it show each step. Quit the app afterwards. The
 next `flutter run` or `flutter build` puts the normal example back.
+
+## Device claim test
+
+`integration_test/device_claim_test.dart` checks with two real cameras that
+two `UvcCamera` instances never hold one device, that a device stays busy
+until the instance holding it has closed it, and that two devices stream at
+once. It needs two UVC cameras attached, uses the first two listed, and is
+not part of CI. Run it by hand after a change to how devices are opened or
+closed.
+
+```sh
+flutter test -d windows integration_test/device_claim_test.dart
+```
