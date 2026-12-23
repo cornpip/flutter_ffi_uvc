@@ -783,8 +783,8 @@ class FfiUvcCamera implements UvcCamera, Finalizable {
     if (destroyId == UvcErrorCode.noMem.nativeValue ||
         destroyId == UvcErrorCode.other.nativeValue) {
       _disposed = false;
-      // The next dispose() tries again. Cleared in a microtask, since this
-      // runs before dispose() stores the future that this throw fails.
+      // Lets the next dispose() try again. A microtask, because dispose()
+      // stores this call's future only after the throw below.
       scheduleMicrotask(() {
         if (!_disposed) _disposing = null;
       });
