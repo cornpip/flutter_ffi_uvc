@@ -1472,7 +1472,8 @@ abstract interface class UvcCamera {
   /// cannot read the descriptors at all.
   List<UvcBmControlInfo> debugBmControls();
 
-  /// Returns the current value for a specific UVC control.
+  /// Returns the current value of [controlId], or null when no device is
+  /// open, the device does not have the control, or the read fails.
   int? getControl(UvcControlId controlId);
 
   /// Sets a specific UVC control value. Throws [UvcException] when the
