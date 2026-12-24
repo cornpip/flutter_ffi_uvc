@@ -1375,8 +1375,6 @@ class FfiUvcCamera implements UvcCamera, Finalizable {
         .toList();
   }
 
-  /// Returns the current value of [controlId]. Returns null if the device is
-  /// not open or the control is not supported.
   @override
   int? getControl(UvcControlId controlId) {
     final int result = _bindings.uvc_ctrl_get(_s, controlId.nativeValue);
@@ -1387,7 +1385,6 @@ class FfiUvcCamera implements UvcCamera, Finalizable {
     return result;
   }
 
-  /// Sets [controlId] to [value]. Returns 0 on success, negative on error.
   @override
   void setControl(UvcControlId controlId, int value) =>
       _check(_bindings.uvc_ctrl_set(_s, controlId.nativeValue, value));
