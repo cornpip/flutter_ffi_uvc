@@ -3,8 +3,14 @@
 - change `openUsbDevice()` to fail with `UvcErrorCode.busy` until another
   instance has closed the device, not only until it asked to. Await
   `closeUsbDevice()` or `dispose()` before opening the device elsewhere
+- change preview starts on Windows, macOS, and iPadOS to count dropped frames
+  as errors, as on Android and Linux. A mode that keeps dropping frames can
+  now fail to start
 - fix a failed `dispose()` letting another `UvcCamera` instance open the
   device the first one still holds, and leaving the first instance unusable
+- fix dropped frames not reaching `streamErrors` on Windows, macOS, and iPadOS
+- fix a preview that ends without an error code going unreported on Windows
+- fix a failed `setControl()` on Windows having an empty or outdated message
 
 ## 1.3.1
 
