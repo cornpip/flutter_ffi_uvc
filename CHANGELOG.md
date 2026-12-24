@@ -1,4 +1,4 @@
-## 1.4.0-wip
+## 1.4.0
 
 - change `openUsbDevice()` to fail with `UvcErrorCode.busy` until another
   instance has closed the device, not only until it asked to. Await
