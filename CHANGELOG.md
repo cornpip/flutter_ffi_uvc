@@ -5,6 +5,11 @@
   `closeUsbDevice()` or `dispose()` before opening the device elsewhere
 - fix a failed `dispose()` letting another `UvcCamera` instance open the
   device the first one still holds, and leaving the first instance unusable
+- fix invalid frames not reaching `streamErrors` on Windows, macOS, and iPadOS,
+  and being ignored by the check of a preview start. A mode that keeps sending
+  them can now fail to start
+- fix a preview that ends without an error code going unreported on Windows
+- fix a failed `setControl()` on Windows having an empty or outdated message
 
 ## 1.3.1
 

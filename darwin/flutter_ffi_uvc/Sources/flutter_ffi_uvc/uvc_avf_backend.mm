@@ -559,16 +559,23 @@ void RecordDeliveredLocked(Session& s) {
 }
 
 // Converts one BGRA capture buffer into the session's RGBA buffer. Returns
-// true when a frame was delivered. Caller holds s.mutex.
-bool ConvertFrameLocked(Session& s, CVPixelBufferRef pixels) {
+// true when a frame was delivered, otherwise writes the reason to error.
+// Caller holds s.mutex.
+bool ConvertFrameLocked(Session& s, CVPixelBufferRef pixels, char* error,
+                        size_t error_size) {
   if (CVPixelBufferGetPixelFormatType(pixels) != kCVPixelFormatType_32BGRA ||
       CVPixelBufferIsPlanar(pixels)) {
     s.stats.conversion_failure_count += 1;
+    snprintf(error, error_size, "Unexpected pixel format 0x%08x",
+             static_cast<unsigned>(CVPixelBufferGetPixelFormatType(pixels)));
     return false;
   }
-  if (CVPixelBufferLockBaseAddress(pixels, kCVPixelBufferLock_ReadOnly) !=
-      kCVReturnSuccess) {
+  const CVReturn locked =
+      CVPixelBufferLockBaseAddress(pixels, kCVPixelBufferLock_ReadOnly);
+  if (locked != kCVReturnSuccess) {
     s.stats.conversion_failure_count += 1;
+    snprintf(error, error_size, "Failed to lock the frame buffer: %d",
+             static_cast<int>(locked));
     return false;
   }
   bool delivered = false;
@@ -580,6 +587,9 @@ bool ConvertFrameLocked(Session& s, CVPixelBufferRef pixels) {
       h > INT32_MAX / 4 || stride < w * 4) {
     s.stats.undersized_frame_count += 1;
     s.stats.decode_failure_count += 1;
+    snprintf(error, error_size,
+             "Invalid frame buffer width=%zu height=%zu stride=%zu", w, h,
+             stride);
   } else {
     const size_t out_bytes = w * h * 4;
     try {
@@ -589,6 +599,8 @@ bool ConvertFrameLocked(Session& s, CVPixelBufferRef pixels) {
     }
     if (s.rgba.size() != out_bytes) {
       s.stats.buffer_allocation_failure_count += 1;
+      snprintf(error, error_size,
+               "Failed to allocate %zu bytes for preview frame", out_bytes);
     } else {
       vImage_Buffer src = {base, h, w, stride};
       vImage_Buffer dst = {s.rgba.data(), h, w, w * 4};
@@ -596,6 +608,7 @@ bool ConvertFrameLocked(Session& s, CVPixelBufferRef pixels) {
       if (vImagePermuteChannels_ARGB8888(&src, &dst, bgra_to_rgba,
                                          kvImageNoFlags) != kvImageNoError) {
         s.stats.conversion_failure_count += 1;
+        snprintf(error, error_size, "Failed to convert the frame to RGBA");
       } else {
         // Opaque alpha, as the other backends deliver it.
         vImageOverwriteChannelsWithScalar_ARGB8888(255, &dst, &dst, 0x1,
@@ -753,14 +766,16 @@ void OnFrame(Session& s, uint64_t generation, CMSampleBufferRef sample) {
   bool record_frame = false;
   int64_t sequence = 0;
   CVPixelBufferRef previous = nullptr;
+  char error[256] = {0};
   {
     std::lock_guard<std::mutex> lock(s.mutex);
     if (!s.previewing.load() || s.generation != generation) return;
     s.stats.input_frame_count += 1;
     if (pixels == nullptr) {
       s.stats.decode_failure_count += 1;
+      snprintf(error, sizeof(error), "The frame has no image buffer");
     } else {
-      delivered = ConvertFrameLocked(s, pixels);
+      delivered = ConvertFrameLocked(s, pixels, error, sizeof(error));
     }
     if (delivered) {
       sequence = s.sequence.load();
@@ -781,7 +796,10 @@ void OnFrame(Session& s, uint64_t generation, CMSampleBufferRef sample) {
     }
   }
   if (previous != nullptr) CVPixelBufferRelease(previous);
-  if (!delivered) return;
+  if (!delivered) {
+    if (error[0] != '\0') ReportError(s, "%s", error);
+    return;
+  }
   {
     std::lock_guard<std::mutex> lock(s.listener_mutex);
     if (s.frame_listener != nullptr) {

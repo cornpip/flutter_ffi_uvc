@@ -1145,6 +1145,10 @@ abstract interface class UvcCamera {
 
   /// Sets the package-wide native UVC log level.
   ///
+  /// Affects Android (logcat) and Linux (stderr). The other platforms write
+  /// no native logs and report problems through [streamErrors] and
+  /// [lastError].
+  ///
   /// This may be called before opening a device or while a device is already
   /// active. The setting is shared by every [UvcCamera] instance.
   void setLogLevel(UvcLogLevel level);

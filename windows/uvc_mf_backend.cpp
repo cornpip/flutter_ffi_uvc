@@ -499,18 +499,26 @@ void RecordDeliveredLocked(Session& s) {
 }
 
 // Converts one contiguous RGB32 (BGRX) sample into the session's RGBA
-// buffer. Returns true when a frame was delivered. Caller holds s.mutex.
-bool ConvertSampleLocked(Session& s, IMFSample* sample) {
+// buffer. Returns true when a frame was delivered, otherwise writes the
+// reason to error. Caller holds s.mutex.
+bool ConvertSampleLocked(Session& s, IMFSample* sample, char* error,
+                         size_t error_size) {
   IMFMediaBuffer* buffer = nullptr;
-  if (FAILED(sample->ConvertToContiguousBuffer(&buffer))) {
+  HRESULT hr = sample->ConvertToContiguousBuffer(&buffer);
+  if (FAILED(hr)) {
     s.stats.conversion_failure_count += 1;
+    snprintf(error, error_size, "Failed to read the frame buffer: 0x%08lX",
+             static_cast<unsigned long>(hr));
     return false;
   }
   BYTE* data = nullptr;
   DWORD max_len = 0, cur_len = 0;
-  if (FAILED(buffer->Lock(&data, &max_len, &cur_len))) {
+  hr = buffer->Lock(&data, &max_len, &cur_len);
+  if (FAILED(hr)) {
     buffer->Release();
     s.stats.conversion_failure_count += 1;
+    snprintf(error, error_size, "Failed to lock the frame buffer: 0x%08lX",
+             static_cast<unsigned long>(hr));
     return false;
   }
 
@@ -524,6 +532,9 @@ bool ConvertSampleLocked(Session& s, IMFSample* sample) {
   if (w <= 0 || h <= 0 || cur_len < needed) {
     s.stats.undersized_frame_count += 1;
     s.stats.decode_failure_count += 1;
+    snprintf(error, error_size,
+             "Frame too small for width=%d height=%d expected>=%zu actual=%lu",
+             w, h, needed, static_cast<unsigned long>(cur_len));
   } else {
     const size_t out_bytes = static_cast<size_t>(w) * h * 4;
     try {
@@ -533,6 +544,8 @@ bool ConvertSampleLocked(Session& s, IMFSample* sample) {
     }
     if (s.rgba.size() != out_bytes) {
       s.stats.buffer_allocation_failure_count += 1;
+      snprintf(error, error_size,
+               "Failed to allocate %zu bytes for preview frame", out_bytes);
     } else {
       for (int y = 0; y < h; ++y) {
         // Negative stride means bottom-up rows: image row y lives at
@@ -603,6 +616,7 @@ class SourceReaderCallback : public IMFSourceReaderCallback {
     int64_t record_ts = 0;
     IMFSourceReader* reader = nullptr;
     int64_t sequence = 0;
+    char error[256] = {0};
     {
       std::lock_guard<std::mutex> lock(s.mutex);
       if (!s.previewing.load() || s.reader == nullptr ||
@@ -611,7 +625,7 @@ class SourceReaderCallback : public IMFSourceReaderCallback {
       }
       s.stats.input_frame_count += 1;
       if (SUCCEEDED(hr_status) && sample != nullptr) {
-        delivered = ConvertSampleLocked(s, sample);
+        delivered = ConvertSampleLocked(s, sample, error, sizeof(error));
         sequence = s.sequence.load();
         if (delivered) {
           // A delivered frame clears the last error, as on the libuvc backend.
@@ -620,6 +634,9 @@ class SourceReaderCallback : public IMFSourceReaderCallback {
         }
       } else if (FAILED(hr_status)) {
         s.stats.decode_failure_count += 1;
+        snprintf(error, sizeof(error),
+                 "Media Foundation ReadSample failed: 0x%08lX",
+                 static_cast<unsigned long>(hr_status));
       }
       if (delivered && s.recording.load()) {
         if (s.frame_w == s.rec_src_w && s.frame_h == s.rec_src_h) {
@@ -651,9 +668,12 @@ class SourceReaderCallback : public IMFSourceReaderCallback {
       }
     }
 
-    if (FAILED(hr_status)) {
-      ReportError(s, "Media Foundation ReadSample failed: 0x%08lX",
-                  static_cast<unsigned long>(hr_status));
+    if (error[0] != '\0') ReportError(s, "%s", error);
+    if (SUCCEEDED(hr_status) &&
+        (stream_flags & (MF_SOURCE_READERF_ENDOFSTREAM |
+                         MF_SOURCE_READERF_ERROR)) != 0) {
+      ReportError(s, "The stream ended: flags 0x%08lX",
+                  static_cast<unsigned long>(stream_flags));
     }
     if (delivered) {
       std::lock_guard<std::mutex> lock(s.listener_mutex);
@@ -667,8 +687,14 @@ class SourceReaderCallback : public IMFSourceReaderCallback {
       WriteRecordingFrame(s, record_ts);
     }
     if (reader != nullptr) {
-      reader->ReadSample(kVideoStream, 0, nullptr, nullptr, nullptr, nullptr);
+      const HRESULT hr = reader->ReadSample(kVideoStream, 0, nullptr, nullptr,
+                                            nullptr, nullptr);
       reader->Release();
+      // The request also fails while the preview is being stopped.
+      if (FAILED(hr) && IsCurrentStream(s)) {
+        ReportError(s, "Requesting the next frame failed: 0x%08lX",
+                    static_cast<unsigned long>(hr));
+      }
     }
     return S_OK;
   } catch (...) {
@@ -696,6 +722,12 @@ class SourceReaderCallback : public IMFSourceReaderCallback {
 
  private:
   ~SourceReaderCallback() = default;
+
+  bool IsCurrentStream(Session& s) {
+    std::lock_guard<std::mutex> lock(s.mutex);
+    return s.previewing.load() && s.reader_generation == generation_;
+  }
+
   LONG ref_count_ = 1;
   std::weak_ptr<Session> session_;
   uint64_t generation_;
@@ -2193,9 +2225,17 @@ FFI_PLUGIN_EXPORT int uvc_ctrl_set(uvc_session_t* session, int ctrl_id,
   if (!s) return kErrorInvalidParam;
   std::lock_guard<std::mutex> lock(s->mutex);
   const WinCtrlInfo* info = FindCtrl(ctrl_id);
-  if (info == nullptr) return kErrorNotSupported;
-  if (s->source == nullptr) return kErrorNoDevice;
-  return CtrlSetLocked(*s, *info, value);
+  if (info != nullptr && s->source == nullptr) {
+    SetErrorMessage(*s, "Camera is not open");
+    return kErrorNoDevice;
+  }
+  const int result = info != nullptr ? CtrlSetLocked(*s, *info, value)
+                                     : kErrorNotSupported;
+  if (result != 0) {
+    SetErrorMessage(*s, "uvc_ctrl_set failed ctrl_id=%d value=%d err=%d",
+                    ctrl_id, value, result);
+  }
+  return result;
 } catch (...) {
   return uvc_guard::CurrentExceptionCode();
 }
