@@ -10,6 +10,7 @@
   them can now fail to start
 - fix a preview that ends without an error code going unreported on Windows
 - fix a failed `setControl()` on Windows having an empty or outdated message
+- fix an unplugged device staying open after overlapping `openUsbDevice()` calls
 
 ## 1.3.1
 

@@ -119,10 +119,11 @@ class FfiUvcCamera implements UvcCamera, Finalizable {
   }
 
   void _rememberOpenedDevice(int deviceId) {
-    // An earlier open of this instance may have completed meanwhile. The
-    // native open just closed its device, so its detach route ends here.
+    // An earlier open may have completed meanwhile, possibly of the same
+    // device, so its route is removed before the new one is added.
     _forgetOpenedDevice();
     _openedDeviceId = deviceId;
+    _openDevices[deviceId] = WeakReference<FfiUvcCamera>(this);
     _ensureChannelDeviceEvents();
   }
 
@@ -657,7 +658,6 @@ class FfiUvcCamera implements UvcCamera, Finalizable {
     if (requestId <= 0) _throwRequestFailure(requestId, null);
     // The queued open closes this instance's device first.
     _forgetOpenedDevice();
-    _openDevices[deviceId] = WeakReference<FfiUvcCamera>(this);
     _resetStallTracking();
     final Future<int> done = _awaitRequest(requestId);
     Object? platformError;
@@ -691,7 +691,6 @@ class FfiUvcCamera implements UvcCamera, Finalizable {
     // and a close queued by dispose() takes the device back either way, so
     // an earlier open's detach route ends here too.
     _forgetOpenedDevice();
-    _releaseDeviceRoute(deviceId);
     if (platformError != null && !_disposed) {
       Error.throwWithStackTrace(platformError!, platformStack!);
     }
